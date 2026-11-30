@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Monitoring Gangguan Gardu - PLN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter','sans-serif'] },
+          colors: {
+            pln: { 50:'#f0f9fb', 100:'#d9f0f4', 500:'#14a2ba', 600:'#0f869b', 700:'#0c6b7c', 900:'#084854' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    #sldContent svg { will-change: transform; backface-visibility: hidden; }
+    .sld-flash { animation: sldflash 1.2s ease-out; }
+    @keyframes sldflash {
+      0%,100% { opacity: 1; }
+      25% { opacity: 0.15; }
+      50% { opacity: 1; }
+      75% { opacity: 0.15; }
+    }
+    .ctx-item:hover { background: #f1f5f9; }
+    .pin-bounce { animation: pinbounce 0.4s ease-out; }
+    @keyframes pinbounce {
+      0% { transform: translate(var(--tx), var(--ty)) scale(0); }
+      60% { transform: translate(var(--tx), var(--ty)) scale(1.2); }
+      100% { transform: translate(var(--tx), var(--ty)) scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased flex flex-col md:flex-row min-h-screen">
+
+  <!-- Mobile Header -->
+  <div class="md:hidden bg-[#14a2ba] text-white p-4 flex items-center justify-between sticky top-0 z-30 shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="bg-white/15 p-2 rounded-lg">
+        <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-bold text-base leading-tight">PLN Monitor</h1>
+        <p class="text-xs text-white/90">Gangguan Gardu</p>
+      </div>
+    </div>
+    <button id="mobileMenuBtn" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-20 w-64 bg-[#14a2ba] text-white transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col shadow-xl">
+    <div class="p-6 border-b border-white/15 flex items-center gap-3">
+      <div class="bg-white/20 p-2.5 rounded-xl border border-white/15">
+        <svg class="w-6 h-6 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <div>
+        <h2 class="font-bold text-lg tracking-tight">PLN GridWatch</h2>
+        <p class="text-xs text-white/85 font-medium">Monitoring Gangguan</p>
+      </div>
+    </div>
+    <nav class="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
+      <a href="#overview" onclick="setActiveMenu(this)" class="nav-link active flex items-center gap-3 px-4 py-3 rounded-xl bg-white/20 text-white font-medium text-sm transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+          <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+          <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+          <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+        </svg>
+        Dashboard Utama
+      </a>
+      <a href="#analytics" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        Visualisasi & Analitik
+      </a>
+      <a href="#data-table" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+        </svg>
+        Data Detail Gangguan
+      </a>
+      <a href="#sld" onclick="openSLDModal()" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+        </svg>
+        Single Line Diagram
+      </a>
+    </nav>
+    <div class="p-4 m-3 rounded-xl bg-black/15 border border-white/15 text-xs text-white/90">
+      <div class="flex items-center gap-2 font-medium text-white mb-1">
+        <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+        Auto-Sync Aktif
+      </div>
+      Pembaruan otomatis setiap 60 detik dari Google Sheets.
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 md:ml-64 p-4 sm:p-6 lg:p-8 max-w-full overflow-x-hidden">
+
+    <!-- Header -->
+    <header id="overview" class="bg-white rounded-2xl p-5 mb-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Monitoring Gangguan Gardu</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Sistem pemantauan keandalan jaringan distribusi & pemulihan gangguan</p>
+      </div>
+      <div class="flex items-center gap-3 self-start sm:self-auto">
+        <button onclick="fetchData()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-sm font-medium transition shadow-sm active:scale-95">
+          <svg id="refreshIcon" class="w-4 h-4 text-pln-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Refresh
+        </button>
+        <div class="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80 rounded-xl text-xs sm:text-sm font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+          <span id="conn">Menghubungkan...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 mb-6">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between hover:shadow-md transition">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Gangguan</p>
+          <h3 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2" id="kpiTotal">0</h3>
+          <p class="text-xs text-slate-400 mt-1" id="kpiTotalSub">Seluruh event tercatat</p>
+        </div>
+        <div class="p-3 bg-pln-50 text-pln-600 rounded-xl">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between hover:shadow-md transition">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Gardu Induk Terdampak</p>
+          <h3 class="text-2xl sm:text-3xl font-bold text-rose-600 mt-2" id="kpiGI">0</h3>
+          <p class="text-xs text-slate-400 mt-1">Unit GI unik terdampak</p>
+        </div>
+        <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+          </svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between hover:shadow-md transition">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total ENS (kWh)</p>
+          <h3 class="text-2xl sm:text-3xl font-bold text-amber-600 mt-2" id="kpiENS">0</h3>
+          <p class="text-xs text-slate-400 mt-1">Energy Not Supplied</p>
+        </div>
+        <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex items-start justify-between hover:shadow-md transition">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Estimasi Kerugian</p>
+          <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mt-2 truncate" id="kpiRp">Rp 0</h3>
+          <p class="text-xs text-slate-400 mt-1">Berdasarkan tarif ENS</p>
+        </div>
+        <div class="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section id="analytics" class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
+      <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-rose-50 text-rose-600 rounded-lg">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Top 10 Lokasi Gangguan Terbanyak</h3>
+              <p class="text-xs text-slate-500">Frekuensi kejadian berdasarkan kolom Lokasi Gangguan</p>
+            </div>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg">Peringkat Tertinggi</span>
+        </div>
+        <div class="relative flex-1 min-h-[280px] w-full">
+          <canvas id="chartLokasi"></canvas>
+        </div>
+      </div>
+      <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-pln-50 text-pln-600 rounded-lg">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Proporsi Penyebab Gangguan</h3>
+              <p class="text-xs text-slate-500">Klasifikasi faktor pemicu gangguan</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative flex-1 min-h-[280px] w-full flex items-center justify-center">
+          <canvas id="chartPenyebab"></canvas>
+        </div>
+      </div>
+      <div class="lg:col-span-12 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-amber-50 text-amber-600 rounded-lg">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">Sebaran Gangguan & ENS per Gardu Induk</h3>
+              <p class="text-xs text-slate-500">Perbandingan jumlah gangguan dan total ENS (kWh) pada setiap Gardu Induk</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-[260px] w-full">
+          <canvas id="chartGI"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter -->
+    <section class="bg-white rounded-2xl p-5 sm:p-6 mb-6 shadow-sm border border-slate-200/80">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-pln-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+          </svg>
+          <h3 class="font-bold text-slate-900 text-base">Filter & Pencarian Data</h3>
+        </div>
+        <button onclick="resetFilters()" class="text-xs font-semibold text-pln-600 hover:text-pln-700 hover:underline">Reset Filter</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Lokasi Gangguan (Sering ↑)</label>
+          <select id="fLokasi" onchange="applyFilters()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition">
+            <option value="">Semua Lokasi</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Gardu Induk</label>
+          <select id="fGI" onchange="applyFilters()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition">
+            <option value="">Semua Gardu</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Penyebab</label>
+          <select id="fSebab" onchange="applyFilters()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Event JTM</label>
+          <select id="fJTM" onchange="applyFilters()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition">
+            <option value="">Semua</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Cari Cepat</label>
+          <div class="relative">
+            <input type="text" id="fCari" onkeyup="applyFilters()" placeholder="Kode / Lokasi..." class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-3">💡 <b>Tips:</b> Klik kanan pada kolom <b>Lokasi Gangguan</b> di tabel untuk membuka diagram SLD-nya.</p>
+    </section>
+
+    <!-- Table -->
+    <section id="data-table" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div class="p-5 sm:px-6 bg-slate-50/80 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-pln-50 text-pln-600 rounded-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900 text-base">Data Detail Gangguan</h3>
+            <p class="text-xs text-slate-500">Log kejadian gangguan pada jaringan distribusi</p>
+          </div>
+        </div>
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-pln-50 text-pln-700 border border-pln-200/60 rounded-full text-xs font-semibold self-start sm:self-auto" id="cnt">
+          Memuat data...
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <div id="tbl">
+          <div class="p-12 text-center text-slate-500">
+            <div class="w-10 h-10 border-4 border-slate-200 border-t-pln-500 rounded-full animate-spin mx-auto mb-3"></div>
+            <p class="text-sm font-medium">Menghubungkan ke server Google Apps Script...</p>
+          </div>
+        </div>
+      </div>
+      <div id="tableFooter" class="hidden px-5 py-4 bg-slate-50/80 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p id="rowInfo" class="text-xs font-medium text-slate-500"></p>
+        <div id="paginationButtons" class="flex flex-wrap items-center gap-2.5">
+          <button onclick="loadMoreRows()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm active:scale-95">
+            <svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+            Buka data lainnya (+10)
+          </button>
+          <button onclick="showAllRows()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-[#14a2ba] hover:bg-[#0f869b] text-white rounded-xl text-xs sm:text-sm font-semibold transition shadow-sm active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+            </svg>
+            Tampilkan semua data
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Context Menu Global -->
+  <div id="ctxMenu" class="fixed z-[60] hidden bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 min-w-[220px] overflow-hidden">
+    <div id="ctxMenuItems"></div>
+  </div>
+
+  <!-- Modal SLD -->
+  <div id="sldModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-slate-900/70" onclick="closeSLDModal()"></div>
+    <div class="relative h-full flex flex-col">
+      <!-- Header Modal -->
+      <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-sm flex-wrap">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-[#14a2ba]/10 text-[#14a2ba] rounded-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-900 leading-tight">Single Line Diagram</h3>
+            <p class="text-xs text-slate-500" id="sldSubtitle">Pilih Gardu Induk</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <select id="sldGarduSelect" onchange="loadSLD(this.value)" class="px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]">
+            <option value="">-- Pilih Gardu Induk --</option>
+          </select>
+          <button id="btnModeMarker" onclick="toggleMode('marker')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition" title="Tandai gardu">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            Tandai
+          </button>
+          <button id="btnModeNote" onclick="toggleMode('note')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition" title="Tambah note">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+            </svg>
+            Note
+          </button>
+          <button onclick="resetSLDView()" class="p-2 hover:bg-slate-100 rounded-lg transition" title="Reset view">
+            <svg class="w-5 h-5 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+            </svg>
+          </button>
+          <button onclick="closeSLDModal()" class="p-2 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Body: canvas + panel -->
+      <div class="flex-1 flex flex-col lg:flex-row min-h-0 bg-slate-100">
+        <!-- Canvas SLD -->
+        <div class="flex-1 relative min-h-[300px]">
+          <div id="sldCanvas" class="absolute inset-0 overflow-hidden">
+            <div id="sldPlaceholder" class="h-full flex flex-col items-center justify-center text-slate-400 p-6">
+              <svg class="w-20 h-20 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+              </svg>
+              <p class="font-medium text-slate-600">Pilih Gardu Induk dari dropdown</p>
+              <p class="text-xs mt-1">Drag untuk geser • Scroll untuk zoom</p>
+            </div>
+            <div id="sldContent" class="hidden h-full w-full"></div>
+          </div>
+          <!-- Mode hint -->
+          <div id="modeHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-[#14a2ba] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+            <span id="modeHintText"></span>
+          </div>
+        </div>
+
+        <!-- Panel kanan: search + notes + JSON -->
+        <aside class="w-full lg:w-80 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col">
+          <!-- Search -->
+          <div class="p-4 border-b border-slate-100">
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">🔎 Cari di Diagram</label>
+            <div class="relative">
+              <input type="text" id="sldSearch" oninput="searchSLD()" placeholder="Gardu, penyulang, kode..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+            </div>
+            <div id="sldSearchResults" class="mt-2 space-y-1 max-h-32 overflow-y-auto"></div>
+          </div>
+
+          <!-- Notes list -->
+          <div class="p-4 flex-1 overflow-y-auto">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="text-xs font-semibold text-slate-600 uppercase tracking-wider">📌 Catatan & Penanda</h4>
+              <span id="noteCount" class="text-[11px] font-bold text-[#14a2ba] bg-[#14a2ba]/10 px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="noteList" class="space-y-2">
+              <p class="text-xs text-slate-400 italic">Belum ada catatan untuk gardu ini.</p>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-4 leading-relaxed">
+              Klik kanan pada pin/note untuk <b>Update</b> atau <b>Lihat di SLD</b>. Klik kanan pada Lokasi Gangguan di tabel untuk melompat ke sini.
+            </p>
+          </div>
+
+          <!-- JSON Export/Import -->
+          <div class="p-4 border-t border-slate-100 bg-slate-50/50">
+            <h4 class="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">💾 Simpan Catatan (JSON)</h4>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="exportNotesJSON()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#14a2ba] hover:bg-[#0f869b] text-white rounded-lg text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Export
+              </button>
+              <button onclick="document.getElementById('importJsonInput').click()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                Import
+              </button>
+            </div>
+            <input type="file" id="importJsonInput" accept=".json" class="hidden" onchange="importNotesJSON(event)">
+            <p class="text-[10px] text-slate-400 mt-2 leading-relaxed">
+              Export = simpan semua catatan ke file <code class="bg-slate-200 px-1 rounded">notes.json</code>. Import = muat dari file JSON.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edit Note -->
+  <div id="noteEditModal" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/60" onclick="closeNoteEdit()"></div>
+    <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <h3 class="font-bold text-slate-900 text-lg mb-1" id="noteEditTitle">Update Catatan</h3>
+      <p class="text-xs text-slate-500 mb-4" id="noteEditGardu"></p>
+      <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Isi Catatan</label>
+      <textarea id="noteEditText" rows="4" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-4" placeholder="Contoh: Ganti fuse TM, perbaiki jointing..."></textarea>
+      <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Status</label>
+      <select id="noteEditStatus" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-5">
+        <option value="open">🔴 Gangguan / Baru</option>
+        <option value="progress">🟡 Dalam Pengerjaan</option>
+        <option value="done">🟢 Selesai / Normal</option>
+      </select>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button>
+        <button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] hidden bg-slate-900 text-white text-sm font-medium px-5 py-3 rounded-xl shadow-xl"></div>
+
+  <script>
+    /* ================= KONFIG ================= */
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec';
+    const SLD_MAP = {
+      'GI MANGGARAI':'svg/gi-manggarai.svg',
+      'GI SETIA BUDI':'svg/gi-setiabudi.svg',
+      'GI BUDI KEMULIAAN':'svg/gi-budi-kemuliaan.svg',
+      'GI DUKUH ATAS':'svg/gi-dukuh-atas.svg',
+      'GI GAMBIR LAMA':'svg/gi-gambir-lama.svg',
+      'GI GROGOL':'svg/gi-grogol.svg',
+      'GI GROGOL BARU':'svg/gi-grogol-baru.svg',
+      'GI KEBON JERUK':'svg/gi-kebon-jeruk.svg',
+      'GI KEBON SIRIH':'svg/gi-kebon-sirih.svg',
+      'GI KARET BARU':'svg/gi-karet-baru.svg',
+      'GI KARET LAMA':'svg/gi-karet-lama.svg',
+      'GI GEDUNG POLA':'svg/gi-gedung-pola.svg',
+      'GI MENTENG':'svg/gi-menteng.svg',
+      'GI AGP':'svg/gi-agp.svg'
+    };
+    const STATUS_COLOR = { open:'#e11d48', progress:'#f59e0b', done:'#10b981' };
+    const STATUS_LABEL = { open:'Gangguan / Baru', progress:'Dalam Pengerjaan', done:'Selesai / Normal' };
+
+    let all=[], view=[], freq={}, last=null, visibleLimit=10;
+    let charts={lokasi:null,penyebab:null,gi:null}, refreshTimer=null;
+    let panZoom=null, sldGardu='', sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
+
+    // Notes disimpan di localStorage (cache) + file JSON (backup)
+    let notes = {};
+    try { notes = JSON.parse(localStorage.getItem('pln_sld_notes') || '{}'); } catch(e){ notes = {}; }
+
+    /* ================= UTIL ================= */
+    function toast(msg){
+      const t=document.getElementById('toast');
+      t.textContent=msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._h);
+      t._h=setTimeout(()=>t.classList.add('hidden'),2600);
+    }
+    function num(v){ const n=parseFloat(String(v).replace(/[^0-9.-]/g,'')); return isNaN(n)?0:n; }
+    function saveNotes(){ localStorage.setItem('pln_sld_notes', JSON.stringify(notes)); }
+
+    /* ================= CONTEXT MENU ================= */
+    function openCtx(x,y,items){
+      const menu=document.getElementById('ctxMenu'), box=document.getElementById('ctxMenuItems');
+      box.innerHTML='';
+      items.forEach(it=>{
+        if(it==='-'){
+          box.insertAdjacentHTML('beforeend','<div class="h-px bg-slate-100 my-1"></div>');
+          return;
+        }
+        const el=document.createElement('button');
+        el.className='ctx-item w-full text-left px-4 py-2 text-sm font-medium transition flex items-center gap-2 '+(it.danger?'text-rose-600':'text-slate-700');
+        el.innerHTML=(it.icon||'')+'<span>'+it.label+'</span>';
+        el.onclick=()=>{ closeCtx(); it.onClick&&it.onClick(); };
+        box.appendChild(el);
+      });
+      menu.classList.remove('hidden');
+      const w=menu.offsetWidth, h=menu.offsetHeight;
+      menu.style.left=Math.min(x, innerWidth-w-8)+'px';
+      menu.style.top=Math.min(y, innerHeight-h-8)+'px';
+    }
+    function closeCtx(){ document.getElementById('ctxMenu').classList.add('hidden'); }
+    document.addEventListener('click', closeCtx);
+    window.addEventListener('resize', closeCtx);
+
+    /* ================= DATA & TABEL ================= */
+    async function fetchData(){
+      const ic=document.getElementById('refreshIcon');
+      ic.classList.add('animate-spin');
+      document.getElementById('cnt').textContent='Memuat data...';
+      if(refreshTimer) clearTimeout(refreshTimer);
+      try{
+        const r=await fetch(APPS_SCRIPT_URL);
+        if(!r.ok) throw new Error('HTTP '+r.status);
+        const j=await r.json();
+        if(j.error) throw new Error(j.error);
+        const data=Array.isArray(j)?j:j.data;
+        if(!Array.isArray(data)||!data.length) throw new Error('Data kosong');
+        all=data;
+        calcFreq();
+        fillFilters();
+        applyFilters(false);
+        last=new Date();
+        document.getElementById('conn').textContent='Real-time • '+(j.sheetName||'Live');
+        refreshTimer=setTimeout(fetchData,60000);
+      }catch(e){ showErr(e); }
+      finally{ ic.classList.remove('animate-spin'); }
+    }
+    function calcFreq(){
+      freq={};
+      all.forEach(i=>{
+        const l=(i['LOKASI GANGGUAN']||'-').trim();
+        freq[l]=(freq[l]||0)+1;
+      });
+    }
+    function uniq(k){
+      return [...new Set(all.map(i=>(i[k]||'').toString().trim()).filter(Boolean))].sort();
+    }
+    function setSelect(id,items,sel=''){
+      const s=document.getElementById(id);
+      s.innerHTML='<option value="">Semua</option>';
+      items.forEach(it=>{
+        const o=document.createElement('option');
+        if(Array.isArray(it)){ o.value=it[0]; o.textContent=it[1]; }
+        else{ o.value=it; o.textContent=it; }
+        if(o.value===sel) o.selected=true;
+        s.appendChild(o);
+      });
+    }
+    function fillFilters(){
+      const cL=document.getElementById('fLokasi').value;
+      const cG=document.getElementById('fGI').value;
+      const cS=document.getElementById('fSebab').value;
+      const cJ=document.getElementById('fJTM').value;
+      const L=Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+      setSelect('fLokasi', L.map(l=>[l,`${l} (${freq[l]}x)`]), cL);
+      setSelect('fGI', uniq('GARDU INDUK'), cG);
+      setSelect('fSebab', uniq('PENYEBAB'), cS);
+      setSelect('fJTM', uniq('EVENT JTM'), cJ);
+    }
+    function resetFilters(){
+      ['fLokasi','fGI','fSebab','fJTM','fCari'].forEach(id=>document.getElementById(id).value='');
+      applyFilters(true);
+    }
+    function applyFilters(reset=true){
+      const l=document.getElementById('fLokasi').value;
+      const g=document.getElementById('fGI').value;
+      const p=document.getElementById('fSebab').value;
+      const j=document.getElementById('fJTM').value;
+      const q=document.getElementById('fCari').value.toLowerCase().trim();
+      view=all.filter(i=>{
+        const loc=(i['LOKASI GANGGUAN']||'-').trim();
+        const gi=(i['GARDU INDUK']||'').trim();
+        const sb=(i['PENYEBAB']||'').trim();
+        const jm=(i['EVENT JTM']||'').trim();
+        if(l&&loc!==l) return false;
+        if(g&&gi!==g) return false;
+        if(p&&sb!==p) return false;
+        if(j&&jm!==j) return false;
+        if(q&&!((i['KODE EVENT']||'')+' '+loc+' '+(i['PENYULANG']||'')+' '+gi).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if(reset) visibleLimit=10;
+      render();
+      renderCharts();
+    }
+    function loadMoreRows(){ visibleLimit+=10; render(); }
+    function showAllRows(){ visibleLimit=view.length; render(); }
+
+    function render(){
+      const isF=view.length!==all.length;
+      document.getElementById('kpiTotal').textContent=view.length.toLocaleString('id-ID');
+      document.getElementById('kpiTotalSub').textContent=isF?`Dari total ${all.length} event`:'Seluruh event tercatat';
+      document.getElementById('kpiGI').textContent=[...new Set(view.map(i=>i['GARDU INDUK']).filter(Boolean))].length.toLocaleString('id-ID');
+      document.getElementById('kpiENS').textContent=view.reduce((s,i)=>s+num(i['ENS (kWH)']),0).toLocaleString('id-ID',{maximumFractionDigits:1});
+      document.getElementById('kpiRp').textContent='Rp '+view.reduce((s,i)=>s+num(i['ENS (Rp1314)']),0).toLocaleString('id-ID',{maximumFractionDigits:0});
+      const c=document.getElementById('cnt'), t=document.getElementById('tbl'), f=document.getElementById('tableFooter'), ri=document.getElementById('rowInfo'), pb=document.getElementById('paginationButtons');
+      if(!view.length){
+        c.textContent='0 data ditemukan';
+        f.classList.add('hidden');
+        t.innerHTML='<div class="p-12 text-center text-slate-500"><p class="font-medium text-slate-700">Tidak ada data yang sesuai filter</p></div>';
+        return;
+      }
+      const disp=view.slice(0,visibleLimit);
+      c.textContent=`Menampilkan ${disp.length} dari ${view.length} data • Update ${last?last.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''}`;
+      f.classList.remove('hidden');
+      ri.textContent=`Menampilkan ${disp.length} dari total ${view.length} baris`;
+      pb.classList.toggle('hidden', visibleLimit>=view.length);
+      let h=`<table class="w-full text-left border-collapse min-w-[950px]"><thead><tr class="bg-slate-100/80 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider"><th class="py-3.5 px-4">Lokasi Gangguan</th><th class="py-3.5 px-4">Gardu Induk</th><th class="py-3.5 px-4">Penyulang</th><th class="py-3.5 px-4">Penyebab</th><th class="py-3.5 px-4">Event JTM</th><th class="py-3.5 px-4">Kode Event</th><th class="py-3.5 px-4 text-right">Padam (mnt)</th><th class="py-3.5 px-4 text-right">ENS (kWh)</th><th class="py-3.5 px-4">Waktu</th><th class="py-3.5 px-4 text-center">Frek.</th></tr></thead><tbody class="divide-y divide-slate-100 text-sm text-slate-700">`;
+      disp.forEach(i=>{
+        const loc=(i['LOKASI GANGGUAN']||'-').trim();
+        const f_=freq[loc]||0;
+        let bf='bg-emerald-50 text-emerald-700 border-emerald-200';
+        if(f_>5) bf='bg-rose-50 text-rose-700 border-rose-200';
+        else if(f_>=3) bf='bg-amber-50 text-amber-700 border-amber-200';
+        const jtm=i['EVENT JTM']||'-';
+        const bj=jtm.toUpperCase().includes('ZONA 1')?'bg-sky-50 text-sky-700 border-sky-200':'bg-purple-50 text-purple-700 border-purple-200';
+        const waktu=i['DATE']||i['FTR (FIRST TIME RECOVERY) /PENYALAAN GARDU PERTAMA']||'-';
+        h+=`<tr class="hover:bg-pln-50/50 transition-colors">
+          <td class="py-3 px-4 font-semibold text-slate-900 cursor-pointer" data-lokasi="${loc.replace(/"/g,'&quot;')}" data-gardu="${(i['GARDU INDUK']||'').replace(/"/g,'&quot;')}">${loc} <span class="text-[#14a2ba] text-xs">🖱️</span></td>
+          <td class="py-3 px-4">${i['GARDU INDUK']||'-'}</td>
+          <td class="py-3 px-4 font-medium text-slate-600">${i['PENYULANG']||'-'}</td>
+          <td class="py-3 px-4">${i['PENYEBAB']||'-'}</td>
+          <td class="py-3 px-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bj}">${jtm}</span></td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-500">${i['KODE EVENT']||'-'}</td>
+          <td class="py-3 px-4 text-right font-medium">${i['PADAM']||'-'}</td>
+          <td class="py-3 px-4 text-right font-semibold text-slate-800">${num(i['ENS (kWH)']).toLocaleString('id-ID')}</td>
+          <td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">${waktu}</td>
+          <td class="py-3 px-4 text-center"><span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${bf}">${f_}x</span></td>
+        </tr>`;
+      });
+      t.innerHTML=h+'</tbody></table>';
+    }
+
+    // Klik kanan pada Lokasi Gangguan
+    document.addEventListener('contextmenu', e=>{
+      const cell=e.target.closest('[data-lokasi]');
+      if(!cell) return;
+      e.preventDefault();
+      const loc=cell.dataset.lokasi;
+      const gardu=cell.dataset.gardu;
+      openCtx(e.clientX, e.clientY, [
+        { label:'Lihat di SLD', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>',
+          onClick:()=>jumpToSLD(gardu, loc) },
+        '-',
+        { label:'Salin Lokasi', icon:'<svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>',
+          onClick:()=>{ navigator.clipboard.writeText(loc); toast('Disalin: '+loc); } }
+      ]);
+    });
+
+    /* ================= CHARTS ================= */
+    function renderCharts(){
+      Chart.defaults.font.family="'Inter', sans-serif";
+      Chart.defaults.color='#64748b';
+
+      const lm={};
+      view.forEach(i=>{ const l=(i['LOKASI GANGGUAN']||'-').trim(); if(l&&l!=='-') lm[l]=(lm[l]||0)+1; });
+      const tl=Object.entries(lm).sort((a,b)=>b[1]-a[1]).slice(0,10);
+      if(charts.lokasi) charts.lokasi.destroy();
+      charts.lokasi=new Chart(document.getElementById('chartLokasi'),{
+        type:'bar',
+        data:{ labels:tl.map(i=>i[0]), datasets:[{ label:'Jumlah Gangguan', data:tl.map(i=>i[1]), backgroundColor:tl.map((_,x)=>x===0?'#e11d48':x<3?'#f59e0b':'#14a2ba'), borderRadius:6, barThickness:18 }] },
+        options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, tooltip:{backgroundColor:'#0f172a', callbacks:{label:c=>` Frekuensi: ${c.raw} kali`}} }, scales:{ x:{beginAtZero:true, ticks:{stepSize:1,precision:0}, grid:{color:'#f1f5f9'}}, y:{grid:{display:false}, ticks:{font:{size:11,weight:'500'},color:'#334155'}} } }
+      });
+
+      const sm={};
+      view.forEach(i=>{ const s=(i['PENYEBAB']||'Lainnya').trim(); sm[s]=(sm[s]||0)+1; });
+      const ss=Object.entries(sm).sort((a,b)=>b[1]-a[1]);
+      if(charts.penyebab) charts.penyebab.destroy();
+      charts.penyebab=new Chart(document.getElementById('chartPenyebab'),{
+        type:'doughnut',
+        data:{ labels:ss.map(i=>i[0]), datasets:[{ data:ss.map(i=>i[1]), backgroundColor:['#14a2ba','#f59e0b','#e11d48','#6366f1','#10b981','#8b5cf6','#64748b'], borderWidth:2, borderColor:'#fff', hoverOffset:6 }] },
+        options:{ responsive:true, maintainAspectRatio:false, cutout:'62%', plugins:{ legend:{position:'bottom',labels:{boxWidth:12,padding:14,font:{size:11}}}, tooltip:{backgroundColor:'#0f172a'} } }
+      });
+
+      const gm={};
+      view.forEach(i=>{ const g=(i['GARDU INDUK']||'-').trim(); if(!gm[g]) gm[g]={c:0,e:0}; gm[g].c++; gm[g].e+=num(i['ENS (kWH)']); });
+      const sg=Object.entries(gm).sort((a,b)=>b[1].c-a[1].c);
+      if(charts.gi) charts.gi.destroy();
+      charts.gi=new Chart(document.getElementById('chartGI'),{
+        type:'bar',
+        data:{ labels:sg.map(i=>i[0]), datasets:[
+          { label:'Jumlah Gangguan', data:sg.map(i=>i[1].c), backgroundColor:'#14a2ba', borderRadius:6, yAxisID:'y', order:2 },
+          { label:'Total ENS (kWh)', data:sg.map(i=>Math.round(i[1].e)), type:'line', borderColor:'#f59e0b', backgroundColor:'#f59e0b', borderWidth:2.5, pointRadius:4, tension:.3, yAxisID:'y1', order:1 }
+        ] },
+        options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{ legend:{position:'top',align:'end',labels:{boxWidth:12,font:{size:12}}}, tooltip:{backgroundColor:'#0f172a'} }, scales:{ x:{grid:{display:false},ticks:{font:{size:11,weight:'500'}}}, y:{position:'left',beginAtZero:true,title:{display:true,text:'Jumlah',font:{size:11}},grid:{color:'#f1f5f9'}}, y1:{position:'right',beginAtZero:true,title:{display:true,text:'ENS (kWh)',font:{size:11}},grid:{drawOnChartArea:false}} } }
+      });
+    }
+
+    function showErr(e){
+      document.getElementById('conn').textContent='Terputus';
+      document.getElementById('cnt').textContent='Gagal memuat';
+      document.getElementById('tableFooter').classList.add('hidden');
+      document.getElementById('tbl').innerHTML=`<div class="m-6 p-5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800"><div class="flex items-center gap-2 font-bold text-base mb-1">Gagal Memuat Data</div><p class="text-sm">${e.message}</p></div>`;
+    }
+
+    /* ================= SLD: PAN-ZOOM GPU ================= */
+    function openSLDModal(){
+      document.getElementById('sldModal').classList.remove('hidden');
+      document.body.style.overflow='hidden';
+      const sel=document.getElementById('sldGarduSelect');
+      sel.innerHTML='<option value="">-- Pilih Gardu Induk --</option>';
+      Object.keys(SLD_MAP).sort().forEach(g=>{
+        const o=document.createElement('option');
+        o.value=g; o.textContent=g;
+        sel.appendChild(o);
+      });
+      setActiveMenu(document.querySelector('a[href="#sld"]'));
+    }
+    function closeSLDModal(){
+      document.getElementById('sldModal').classList.add('hidden');
+      document.body.style.overflow='';
+      if(panZoom){ try{panZoom.destroy();}catch(_){} panZoom=null; }
+      setMode(null);
+    }
+    function resetSLDView(){
+      if(panZoom){ panZoom.resize(); panZoom.fit(); panZoom.center(); panZoom.zoom(1); }
+    }
+
+    async function loadSLD(gardu){
+      sldGardu=gardu;
+      const ph=document.getElementById('sldPlaceholder');
+      const ct=document.getElementById('sldContent');
+      const sub=document.getElementById('sldSubtitle');
+      if(!gardu){
+        ph.classList.remove('hidden');
+        ct.classList.add('hidden');
+        sub.textContent='Pilih Gardu Induk';
+        renderNoteList();
+        return;
+      }
+      sub.textContent='Memuat: '+gardu+'...';
+      try{
+        const r=await fetch(SLD_MAP[gardu]);
+        if(!r.ok) throw new Error('File SVG tidak ditemukan');
+        ct.innerHTML=await r.text();
+        ph.classList.add('hidden');
+        ct.classList.remove('hidden');
+        const svg=ct.querySelector('svg');
+        if(!svg) throw new Error('File bukan SVG valid');
+        svg.style.width='100%';
+        svg.style.height='100%';
+        svg.style.display='block';
+        if(panZoom){ try{panZoom.destroy();}catch(_){} }
+        panZoom=svgPanZoom(svg,{
+          zoomEnabled:true, panEnabled:true, controlIconsEnabled:true,
+          dblClickZoomEnabled:true, mouseWheelZoomEnabled:true,
+          zoomScaleSensitivity:.2, minZoom:.3, maxZoom:12,
+          fit:true, contain:false, center:true
+        });
+        drawMarkers();
+        sub.textContent=`${gardu} • drag=geser, wheel=zoom, klik-kanan-pin=menu`;
+        renderNoteList();
+      }catch(e){
+        ct.innerHTML=`<div class="h-full flex flex-col items-center justify-center text-center p-6 text-rose-500"><p class="font-semibold">Gagal memuat diagram</p><p class="text-sm mt-1">${e.message}</p><p class="text-xs text-slate-400 mt-2">Pastikan file <code>${SLD_MAP[gardu]}</code> ada.</p></div>`;
+        ph.classList.add('hidden');
+        ct.classList.remove('hidden');
+      }
+    }
+
+    // Konversi koordinat layar -> koordinat viewport SVG
+    function clientToSvg(clientX, clientY){
+      const svg=document.querySelector('#sldContent svg');
+      if(!svg) return null;
+      const vp=panZoom?panZoom.getViewport():svg;
+      const pt=svg.createSVGPoint();
+      pt.x=clientX; pt.y=clientY;
+      const ctm=vp.getScreenCTM();
+      if(!ctm) return null;
+      const p=pt.matrixTransform(ctm.inverse());
+      return {x:p.x, y:p.y};
+    }
+
+    // Mode Tandai / Note
+    function toggleMode(m){ setMode(sldMode===m?null:m); }
+    function setMode(m){
+      sldMode=m;
+      document.getElementById('btnModeMarker').className=modeBtn(m==='marker');
+      document.getElementById('btnModeNote').className=modeBtn(m==='note');
+      const hint=document.getElementById('modeHint');
+      if(m){
+        hint.classList.remove('hidden');
+        document.getElementById('modeHintText').textContent=m==='marker'?'Klik pada diagram untuk menandai gardu':'Klik pada diagram untuk menambah catatan';
+      } else {
+        hint.classList.add('hidden');
+      }
+    }
+    function modeBtn(active){
+      return 'inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition '+(active?'bg-[#14a2ba] text-white border-[#14a2ba]':'bg-white text-slate-700 border-slate-300 hover:bg-slate-50');
+    }
+
+    // Klik canvas saat mode aktif
+    document.getElementById('sldCanvas').addEventListener('click', e=>{
+      if(!sldMode || !sldGardu) return;
+      const c=clientToSvg(e.clientX, e.clientY);
+      if(!c) return;
+      if(sldMode==='marker'){
+        addNote({x:c.x, y:c.y, type:'marker', text:'Penanda gardu', status:'open'});
+        toast('Penanda ditambahkan');
+        setMode(null);
+      } else {
+        editingNoteId=null;
+        openNoteEdit(c.x, c.y, 'note');
+      }
+    });
+
+    function addNote(n){
+      if(!notes[sldGardu]) notes[sldGardu]=[];
+      n.id=n.id||('n'+Date.now()+Math.floor(Math.random()*999));
+      n.gardu=sldGardu;
+      n.ts=n.ts||Date.now();
+      notes[sldGardu].push(n);
+      saveNotes();
+      drawMarkers();
+      renderNoteList();
+    }
+    function updateNote(id, patch){
+      const arr=notes[sldGardu]||[];
+      const i=arr.findIndex(x=>x.id===id);
+      if(i<0) return;
+      arr[i]={...arr[i], ...patch};
+      saveNotes();
+      drawMarkers();
+      renderNoteList();
+    }
+    function deleteNote(id){
+      notes[sldGardu]=(notes[sldGardu]||[]).filter(x=>x.id!==id);
+      saveNotes();
+      drawMarkers();
+      renderNoteList();
+      toast('Catatan dihapus');
+    }
+
+    // Render marker/note ke SVG
+    function drawMarkers(){
+      const svg=document.querySelector('#sldContent svg');
+      if(!svg || !panZoom) return;
+      const vp=panZoom.getViewport();
+      vp.querySelectorAll('.sld-pin').forEach(el=>el.remove());
+      (notes[sldGardu]||[]).forEach(n=>{
+        const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.setAttribute('class','sld-pin');
+        g.setAttribute('transform',`translate(${n.x},${n.y})`);
+        const col=STATUS_COLOR[n.status]||'#14a2ba';
+        g.innerHTML=`<circle r="9" fill="${col}" stroke="#fff" stroke-width="2" style="cursor:pointer"/>`+
+          `<text y="3.5" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff" style="pointer-events:none">${n.type==='marker'?'⚑':'✎'}</text>`+
+          `<title>${(n.text||'').replace(/</g,'&lt;')} [${STATUS_LABEL[n.status]||n.status}]</title>`;
+        g.addEventListener('contextmenu', ev=>{
+          ev.preventDefault();
+          ev.stopPropagation();
+          openNoteCtx(ev.clientX, ev.clientY, n);
+        });
+        g.addEventListener('dblclick', ev=>{
+          ev.stopPropagation();
+          openNoteEdit(n.x, n.y, 'note', n.id);
+        });
+        vp.appendChild(g);
+      });
+    }
+
+    // Context menu pada pin/note
+    function openNoteCtx(x, y, n){
+      openCtx(x, y, [
+        { label:'Update status/note', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>',
+          onClick:()=>openNoteEdit(n.x, n.y, 'note', n.id) },
+        { label:'Lihat di SLD', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>',
+          onClick:()=>focusOn(n.x, n.y) },
+        '-',
+        { label:'Hapus', danger:true, icon:'<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>',
+          onClick:()=>deleteNote(n.id) }
+      ]);
+    }
+
+    // Fokus/zoom ke koordinat
+    function focusOn(x, y){
+      if(!panZoom) return;
+      panZoom.zoomTo(3, {x:x, y:y});
+      panZoom.panTo({x:x, y:y});
+    }
+
+    // Daftar note di panel
+    function renderNoteList(){
+      const box=document.getElementById('noteList');
+      const cnt=document.getElementById('noteCount');
+      const arr=notes[sldGardu]||[];
+      cnt.textContent=arr.length;
+      if(!arr.length){
+        box.innerHTML='<p class="text-xs text-slate-400 italic">Belum ada catatan untuk gardu ini.</p>';
+        return;
+      }
+      box.innerHTML=arr.map(n=>{
+        const col=STATUS_COLOR[n.status]||'#14a2ba';
+        const lbl=STATUS_LABEL[n.status]||n.status;
+        return `<div class="group flex items-start gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-[#14a2ba]/50 hover:bg-slate-50 cursor-pointer transition" data-note="${n.id}">
+          <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm text-slate-800 leading-snug break-words">${(n.text||'').replace(/</g,'&lt;')}</p>
+            <p class="text-[10px] text-slate-400 mt-0.5">${n.type==='marker'?'Penanda':'Catatan'} • ${lbl}</p>
+          </div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-note]').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          const n=(notes[sldGardu]||[]).find(x=>x.id===el.dataset.note);
+          if(n) openNoteCtx(el.getBoundingClientRect().right-10, el.getBoundingClientRect().top, n);
+        });
+      });
+    }
+
+    // Modal edit note
+    function openNoteEdit(x, y, type, id){
+      editingNoteId=id||null;
+      sldEditPos={x, y, type};
+      document.getElementById('noteEditTitle').textContent=id?'Update Catatan':'Catatan Baru';
+      document.getElementById('noteEditGardu').textContent=sldGardu+(id?' • update catatan':' • catatan baru');
+      const n=id?(notes[sldGardu]||[]).find(x=>x.id===id):null;
+      document.getElementById('noteEditText').value=n?n.text:'';
+      document.getElementById('noteEditStatus').value=n?n.status:'open';
+      document.getElementById('noteEditModal').classList.remove('hidden');
+      document.getElementById('noteEditText').focus();
+    }
+    function closeNoteEdit(){
+      document.getElementById('noteEditModal').classList.add('hidden');
+    }
+    function saveNoteEdit(){
+      const text=document.getElementById('noteEditText').value.trim()||'(tanpa teks)';
+      const status=document.getElementById('noteEditStatus').value;
+      if(editingNoteId){
+        updateNote(editingNoteId, {text, status});
+        toast('Catatan diperbarui');
+      } else {
+        addNote({x:sldEditPos.x, y:sldEditPos.y, type:sldEditPos.type, text, status});
+        toast('Catatan disimpan');
+      }
+      closeNoteEdit();
+    }
+
+    // Search di diagram
+    function searchSLD(){
+      const q=document.getElementById('sldSearch').value.toLowerCase().trim();
+      const box=document.getElementById('sldSearchResults');
+      box.innerHTML='';
+      if(!q || !panZoom) return;
+      const svg=document.querySelector('#sldContent svg');
+      const texts=[...svg.querySelectorAll('text')].filter(t=>t.textContent.toLowerCase().includes(q)).slice(0,15);
+      if(!texts.length){
+        box.innerHTML='<p class="text-xs text-slate-400 italic">Tidak ditemukan.</p>';
+        return;
+      }
+      texts.forEach(t=>{
+        const b=t.getBBox();
+        const cx=b.x+b.width/2;
+        const cy=b.y+b.height/2;
+        const el=document.createElement('button');
+        el.className='w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-[#14a2ba]/10 text-slate-700 truncate border border-transparent hover:border-[#14a2ba]/30 transition';
+        el.textContent=t.textContent.trim();
+        el.onclick=()=>{
+          panZoom.zoomTo(2.5, {x:cx, y:cy});
+          panZoom.panTo({x:cx, y:cy});
+          t.classList.add('sld-flash');
+          setTimeout(()=>t.classList.remove('sld-flash'), 1200);
+        };
+        box.appendChild(el);
+      });
+    }
+
+    // Lompat dari tabel -> SLD
+    function jumpToSLD(gardu, loc){
+      if(!gardu || !SLD_MAP[gardu]){
+        toast('Belum ada SLD untuk '+gardu);
+        return;
+      }
+      openSLDModal();
+      document.getElementById('sldGarduSelect').value=gardu;
+      loadSLD(gardu);
+      setTimeout(()=>{
+        const svg=document.querySelector('#sldContent svg');
+        if(!svg || !panZoom) return;
+        const hit=[...svg.querySelectorAll('text')]
+          .find(t=>t.textContent.trim().toUpperCase()===String(loc).trim().toUpperCase())
+          || [...svg.querySelectorAll('text')]
+          .find(t=>t.textContent.toUpperCase().includes(String(loc).toUpperCase()));
+        if(hit){
+          const b=hit.getBBox();
+          panZoom.zoomTo(3, {x:b.x+b.width/2, y:b.y+b.height/2});
+          panZoom.panTo({x:b.x+b.width/2, y:b.y+b.height/2});
+          hit.classList.add('sld-flash');
+          setTimeout(()=>hit.classList.remove('sld-flash'), 1200);
+          toast('Menampilkan '+loc);
+        } else {
+          toast('Elemen "'+loc+'" tak ada di SLD — tampilkan diagram gardu');
+        }
+      }, 700);
+    }
+
+    /* ================= EXPORT / IMPORT JSON ================= */
+    function exportNotesJSON(){
+      const dataStr = JSON.stringify(notes, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'notes.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast('Catatan diekspor ke notes.json');
+    }
+
+    function importNotesJSON(event){
+      const file = event.target.files[0];
+      if(!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if(typeof imported !== 'object' || imported === null){
+            throw new Error('Format JSON tidak valid');
+          }
+          // Merge: gabungkan dengan catatan yang sudah ada
+          Object.keys(imported).forEach(gardu => {
+            if(!notes[gardu]) notes[gardu] = [];
+            const existingIds = new Set(notes[gardu].map(n=>n.id));
+            imported[gardu].forEach(n => {
+              if(!existingIds.has(n.id)){
+                notes[gardu].push(n);
+              }
+            });
+          });
+          saveNotes();
+          drawMarkers();
+          renderNoteList();
+          toast('Catatan diimpor dari '+file.name);
+        } catch(err){
+          toast('Gagal impor: '+err.message);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = ''; // reset input
+    }
+
+    /* ================= NAV & INIT ================= */
+    function setActiveMenu(el){
+      document.querySelectorAll('.nav-link').forEach(l=>{
+        l.classList.remove('bg-white/20','text-white');
+        l.classList.add('text-white/85');
+      });
+      el.classList.add('bg-white/20','text-white');
+      el.classList.remove('text-white/85');
+      if(innerWidth<768) document.getElementById('sidebar').classList.add('-translate-x-full');
+    }
+    document.getElementById('mobileMenuBtn').addEventListener('click', ()=>{
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+    });
+    document.addEventListener('keydown', e=>{
+      if(e.key==='Escape'){
+        closeCtx();
+        if(!document.getElementById('noteEditModal').classList.contains('hidden')) closeNoteEdit();
+        else if(!document.getElementById('sldModal').classList.contains('hidden')) closeSLDModal();
+      }
+    });
+
+    document.addEventListener('DOMContentLoaded', ()=>{ fetchData(); });
+  </script>
+</body>
+</html>
