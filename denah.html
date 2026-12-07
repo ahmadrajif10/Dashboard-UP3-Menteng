@@ -25,16 +25,13 @@
     #map{height:100vh;width:100%;z-index:1;background:#e5e7eb;transition:background .3s}
     .ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
 
-    /* ===== GAYA PETA ===== */
-    /* Malam/Neon/Cetak: ubah tampilan lewat CSS filter (hanya pada tile) */
+    /* ===== GAYA PETA (filter hanya pada tile, marker/popup tetap warna asli) ===== */
     #map.map-style-night{background:#0b1220}
     #map.map-style-neon{background:#06101c}
     #map.map-style-print{background:#101418}
     #map.map-style-night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(1.15) saturate(.9)}
     #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
     #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
-    /* Satelit/Hibrida: TIDAK ada filter (citra harus warna alami); hanya bg gelap saat loading */
-    #map.map-style-satellite,#map.map-style-hybrid{background:#1a202c}
 
     /* ===== Header ===== */
     .header{position:absolute;top:0;left:0;right:0;z-index:1000;
@@ -211,7 +208,6 @@
         <h3><span data-ico="map" data-size="14"></span>Jenis Peta</h3>
         <select id="tileSelector" onchange="changeMapStyle(this.value)">
           <option value="standard">Peta Standar</option>
-          <option value="satellite">Peta Satelit</option>
           <option value="hybrid">Peta Hibrida</option>
           <option value="night">Peta Malam</option>
           <option value="neon">Peta Neon</option>
@@ -241,11 +237,10 @@
     const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
     const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
 
+    // ✅ Peta Satelit DIHAPUS. Hibrida = citra Esri + label (sudah mencakup fungsi satelit).
     const ESRI_ATTR='Citra &copy; Esri, Maxar, Earthstar Geographics';
-    // Malam/Neon/Cetak = tile standar + CSS filter. Satelit/Hibrida = citra Esri (tanpa filter).
     const STYLES={
       standard: {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:'© OpenStreetMap contributors'},
-      satellite:{url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr:ESRI_ATTR, max:19},
       hybrid:   {url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr:ESRI_ATTR, max:19,
                  overlay:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'},
       night:    {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:'© OpenStreetMap contributors'},
@@ -293,7 +288,7 @@
     function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
     function showToast(msg,ms){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>{t.style.display='none';},ms||4000); }
 
-    /* ================= TEMA (hanya antarmuka panel) ================= */
+    /* ================= TEMA ================= */
     function applyTheme(dark){
       isDark=dark;
       document.body.classList.toggle('dark',dark);
