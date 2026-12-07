@@ -13,6 +13,7 @@
       --panel-bg:#ffffff;--panel-text:#1e293b;--panel-sub:#64748b;
       --panel-border:#e2e8f0;--input-bg:#f8fafc;--hover-bg:#f1f5f9;
       --accent:#14a2ba;--accent-dark:#0f869b;--shadow:0 4px 14px rgba(15,23,42,.18);
+      --sb-left:20px;--sb-w:290px;--handle-w:26px;--handle-h:54px;
     }
     body.dark{
       --panel-bg:#0f172a;--panel-text:#e2e8f0;--panel-sub:#94a3b8;
@@ -21,11 +22,11 @@
     }
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:'Inter',system-ui,sans-serif;background:#0b1220}
-    #map{height:100vh;width:100%;z-index:1;background:#e5e7eb}
+    #map{height:100vh;width:100%;z-index:1;background:#e5e7eb;transition:background .3s}
     body.dark #map{background:#0b1220}
     .ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
 
-    /* Tema gelap: hanya tile peta yang difilter (marker & popup tetap berwarna asli) */
+    /* Tema gelap: HANYA tile peta yang difilter (marker & popup tetap warna asli) */
     body.dark .leaflet-tile-pane{
       filter:invert(1) hue-rotate(200deg) brightness(.9) contrast(1.1) saturate(1.4);
     }
@@ -41,19 +42,25 @@
     .header h1{font-size:17px;font-weight:700;line-height:1.2}
     .header p{font-size:12px;opacity:.9}
     .header-actions{display:flex;align-items:center;gap:8px}
-    .icon-btn{background:rgba(255,255,255,.18);color:#fff;border:none;width:38px;height:38px;border-radius:10px;
-      cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.2s}
-    .icon-btn:hover{background:rgba(255,255,255,.32)}
+    .theme-btn{background:rgba(255,255,255,.18);color:#fff;border:none;height:38px;padding:0 14px;border-radius:10px;
+      cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;font-family:inherit;transition:.2s}
+    .theme-btn:hover{background:rgba(255,255,255,.32)}
     .back-btn{background:rgba(255,255,255,.18);color:#fff;padding:0 14px;height:38px;border-radius:10px;
       text-decoration:none;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:.2s}
     .back-btn:hover{background:rgba(255,255,255,.32)}
 
-    /* ===== Sidebar ===== */
-    .sidebar{position:absolute;top:84px;left:20px;z-index:1000;background:var(--panel-bg);
-      color:var(--panel-text);border-radius:14px;box-shadow:var(--shadow);padding:16px;width:290px;
-      max-height:calc(100vh - 110px);overflow-y:auto;
-      transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .3s}
-    .sidebar.collapsed{transform:translateX(calc(-100% - 30px));opacity:0;pointer-events:none}
+    /* ===== Panel (sidebar + handle dalam satu wrapper) ===== */
+    .panel{position:absolute;top:84px;left:0;z-index:1000;display:flex;align-items:flex-start;
+      transition:transform .35s cubic-bezier(.4,0,.2,1)}
+    .panel.collapsed{transform:translateX(calc(-1 * (var(--sb-left) + var(--sb-w))))}
+    .sidebar{margin-left:var(--sb-left);width:var(--sb-w);background:var(--panel-bg);color:var(--panel-text);
+      border-radius:14px 0 0 14px;box-shadow:var(--shadow);padding:16px;
+      max-height:calc(100vh - 110px);overflow-y:auto}
+    .sidebar-handle{width:var(--handle-w);height:var(--handle-h);flex-shrink:0;background:var(--panel-bg);
+      color:var(--panel-sub);border:1px solid var(--panel-border);border-left:none;border-radius:0 10px 10px 0;
+      box-shadow:var(--shadow);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .2s}
+    .sidebar-handle:hover{color:var(--accent)}
+
     .filter-group{margin-bottom:16px}
     .filter-group h3{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--panel-sub);
       margin-bottom:8px;text-transform:uppercase;letter-spacing:.6px}
@@ -86,13 +93,6 @@
     .notice.show{display:flex;gap:8px;align-items:flex-start}
     .notice button{margin-top:6px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;
       color:inherit;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
-
-    .sidebar-handle{position:absolute;top:84px;left:310px;z-index:1001;width:26px;height:54px;
-      background:var(--panel-bg);color:var(--panel-sub);border:1px solid var(--panel-border);
-      border-left:none;border-radius:0 10px 10px 0;box-shadow:var(--shadow);cursor:pointer;
-      display:flex;align-items:center;justify-content:center;transition:left .35s cubic-bezier(.4,0,.2,1)}
-    .sidebar-handle:hover{color:var(--accent)}
-    .sidebar-handle.collapsed{left:0}
 
     /* ===== Legenda ===== */
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
@@ -153,14 +153,15 @@
     .status-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;color:#fff}
     .status-badge.open{background:#e11d48}.status-badge.progress{background:#f59e0b}.status-badge.done{background:#10b981}
 
+    /* ===== Mobile: panel jadi kolom, handle jadi tab di dasar ===== */
     @media (max-width:768px){
       .header{padding:10px 14px}
       .header p{display:none}
-      .sidebar{top:auto;bottom:16px;left:12px;right:12px;width:auto;max-height:42vh}
-      .sidebar.collapsed{transform:translateY(calc(100% + 30px))}
-      .sidebar-handle{top:auto;bottom:calc(42vh + 16px);left:50%;transform:translateX(-50%);
-        width:54px;height:26px;border-radius:10px 10px 0 0;border:1px solid var(--panel-border);border-bottom:none}
-      .sidebar-handle.collapsed{bottom:16px}
+      .panel{top:auto;bottom:0;left:0;right:0;flex-direction:column;align-items:center}
+      .panel.collapsed{transform:translateY(calc(100% - var(--handle-h)))}
+      .sidebar{margin-left:0;width:auto;align-self:stretch;max-height:42vh;border-radius:14px 14px 0 0}
+      .sidebar-handle{width:80px;height:var(--handle-h);border:1px solid var(--panel-border);border-bottom:none;
+        border-radius:10px 10px 0 0}
       .legend{bottom:auto;top:76px;left:12px;right:auto;padding:10px 12px}
     }
   </style>
@@ -178,41 +179,42 @@
       <div><h1>Denah Lokasi Gardu</h1><p>PLN UP2D Menteng • Peta Interaktif</p></div>
     </div>
     <div class="header-actions">
-      <button id="themeBtn" class="icon-btn" onclick="toggleTheme()" title="Ganti tema"></button>
+      <button id="themeBtn" class="theme-btn" onclick="toggleTheme()" title="Ganti tema terang/gelap"></button>
       <a href="index.html" class="back-btn"><span data-ico="arrow-left" data-size="16"></span>Kembali</a>
     </div>
   </div>
 
-  <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
-
-  <div class="sidebar" id="sidebar">
-    <div class="filter-group">
-      <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
-      <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, atau catatan..."></div>
-    </div>
-    <div class="filter-group">
-      <h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
-      <div class="status-filters">
-        <button class="status-btn active" data-filter="all" onclick="setFilter('all')"><span class="status-dot all"></span>Semua Catatan<span class="count-badge" id="countAll">0</span></button>
-        <button class="status-btn" data-filter="open" onclick="setFilter('open')"><span class="status-dot open"></span>Gangguan / Baru<span class="count-badge" id="countOpen">0</span></button>
-        <button class="status-btn" data-filter="progress" onclick="setFilter('progress')"><span class="status-dot progress"></span>Dalam Pengerjaan<span class="count-badge" id="countProgress">0</span></button>
-        <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
+  <div class="panel" id="panel">
+    <div class="sidebar" id="sidebar">
+      <div class="filter-group">
+        <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
+        <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, atau catatan..."></div>
       </div>
+      <div class="filter-group">
+        <h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
+        <div class="status-filters">
+          <button class="status-btn active" data-filter="all" onclick="setFilter('all')"><span class="status-dot all"></span>Semua Catatan<span class="count-badge" id="countAll">0</span></button>
+          <button class="status-btn" data-filter="open" onclick="setFilter('open')"><span class="status-dot open"></span>Gangguan / Baru<span class="count-badge" id="countOpen">0</span></button>
+          <button class="status-btn" data-filter="progress" onclick="setFilter('progress')"><span class="status-dot progress"></span>Dalam Pengerjaan<span class="count-badge" id="countProgress">0</span></button>
+          <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <h3><span data-ico="building" data-size="14"></span>Filter Gardu Induk</h3>
+        <select id="garduFilter" onchange="applyFilters()"><option value="">Semua Gardu Induk</option></select>
+      </div>
+      <div class="filter-group">
+        <h3><span data-ico="map" data-size="14"></span>Jenis Peta</h3>
+        <select id="tileSelector" onchange="changeTileLayer(this.value)">
+          <option value="osm">OpenStreetMap (Standar)</option>
+          <option value="osm-fr">OpenStreetMap (Prancis)</option>
+          <option value="osm-de">OpenStreetMap (Jerman)</option>
+        </select>
+      </div>
+      <button class="reset-btn" onclick="resetFilters()"><span data-ico="refresh" data-size="15"></span>Reset Filter</button>
+      <div class="notice" id="notice"></div>
     </div>
-    <div class="filter-group">
-      <h3><span data-ico="building" data-size="14"></span>Filter Gardu Induk</h3>
-      <select id="garduFilter" onchange="applyFilters()"><option value="">Semua Gardu Induk</option></select>
-    </div>
-    <div class="filter-group">
-      <h3><span data-ico="map" data-size="14"></span>Jenis Peta</h3>
-      <select id="tileSelector" onchange="changeTileLayer(this.value)">
-        <option value="osm">OpenStreetMap (Standar)</option>
-        <option value="osm-fr">OpenStreetMap (Prancis)</option>
-        <option value="osm-de">OpenStreetMap (Jerman)</option>
-      </select>
-    </div>
-    <button class="reset-btn" onclick="resetFilters()"><span data-ico="refresh" data-size="15"></span>Reset Filter</button>
-    <div class="notice" id="notice"></div>
+    <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
   </div>
 
   <div class="legend">
@@ -232,7 +234,7 @@
     const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
     const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
 
-    // Tile gratis tanpa API key. (CARTO "dark_all / dark_nolabels" sekarang WAJIB API key → jangan dipakai)
+    // Tile gratis tanpa API key (CARTO dark sekarang wajib API key → tidak dipakai)
     const TILE_LAYERS={
       'osm':   {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',        attribution:'© OpenStreetMap contributors'},
       'osm-fr':{url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', attribution:'© OpenStreetMap France'},
@@ -244,7 +246,7 @@
       done:    {label:'Selesai / Normal', color:'#10b981'}
     };
 
-    /* ================= IKON SVG (pengganti emoji) ================= */
+    /* ================= IKON SVG ================= */
     const ICONS={
       'map':'<path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>',
       'search':'<path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>',
@@ -257,6 +259,8 @@
       'arrow-left':'<path d="M10 19l-7-7m0 0l7-7m-7 7h18"/>',
       'chev-left':'<path d="M15 19l-7-7 7-7"/>',
       'chev-right':'<path d="M9 5l7 7-7 7"/>',
+      'chev-up':'<path d="M5 15l7-7 7 7"/>',
+      'chev-down':'<path d="M19 9l-7 7-7-7"/>',
       'doc':'<path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>',
       'pin':'<path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>',
       'clock':'<path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>',
@@ -272,23 +276,35 @@
     let map,currentTileLayer,currentTileKey='osm',isDark=false,sidebarOpen=true,tileErrors=0;
     let garduData=[],notesData=[],garduLayer,noteLayer,notesError=false,usedDefaultGardu=false;
     let currentFilter='all',currentSearch='',currentGarduFilter='';
+    const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
     function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
     function showToast(msg,ms){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>{t.style.display='none';},ms||4000); }
 
-    /* ================= TEMA & PANEL ================= */
+    /* ================= TEMA ================= */
     function applyTheme(dark){
-      isDark=dark; document.body.classList.toggle('dark',dark);
-      document.getElementById('themeBtn').innerHTML=ico(dark?'sun':'moon',18);
+      isDark=dark;
+      document.body.classList.toggle('dark',dark);
+      const btn=document.getElementById('themeBtn');
+      btn.innerHTML=ico(dark?'sun':'moon',16)+'<span>'+(dark?'Terang':'Gelap')+'</span>';
+      btn.title=dark?'Beralih ke tema terang':'Beralih ke tema gelap';
       localStorage.setItem('denah_theme',dark?'dark':'light');
     }
     function toggleTheme(){ applyTheme(!isDark); }
+
+    /* ================= PANEL / HANDLE ================= */
+    function refreshHandleIcon(){
+      const h=document.getElementById('sidebarHandle');
+      let ic;
+      if(isMobile()) ic=sidebarOpen?'chev-down':'chev-up';   // mobile: tutup=ke bawah, buka=ke atas
+      else           ic=sidebarOpen?'chev-left':'chev-right'; // desktop: tutup=ke kiri, buka=ke kanan
+      h.innerHTML=ico(ic,16);
+      h.title=sidebarOpen?'Tutup panel filter':'Buka panel filter';
+    }
     function toggleSidebar(){
       sidebarOpen=!sidebarOpen;
-      document.getElementById('sidebar').classList.toggle('collapsed',!sidebarOpen);
-      const h=document.getElementById('sidebarHandle');
-      h.classList.toggle('collapsed',!sidebarOpen);
-      h.innerHTML=ico(sidebarOpen?'chev-left':'chev-right',16);
+      document.getElementById('panel').classList.toggle('collapsed',!sidebarOpen);
+      refreshHandleIcon();
       localStorage.setItem('denah_sidebar',sidebarOpen?'open':'closed');
     }
 
@@ -310,7 +326,6 @@
     function validLat(v){ v=parseFloat(v); return isFinite(v)&&v>=-90&&v<=90 ? v : null; }
     function validLng(v){ v=parseFloat(v); return isFinite(v)&&v>=-180&&v<=180 ? v : null; }
 
-    // Baris gardu → hanya diterima jika punya koordinat geografis yang valid
     function normGardu(r){
       const o=lower(r);
       const lat=validLat(o['latitude']!=null?o['latitude']:o['lat']);
@@ -340,13 +355,11 @@
         penyulang:String(o['penyulang']||'').trim(),
         text:String(o['catatan']||o['text']||o['penyebab']||'').trim(),
         status:normStatus(o['status']), ts,
-        // koordinat geografis (opsional). Kolom x/y pada sheet adalah koordinat DIAGRAM SLD, bukan lat/lng → diabaikan.
         lat:validLat(o['latitude']!=null?o['latitude']:o['lat']),
         lng:validLng(o['longitude']!=null?o['longitude']:(o['lng']!=null?o['lng']:o['lon']))
       };
     }
 
-    // Cocokkan nama Gardu Induk catatan ("Gambir Lama-2") ke data gardu induk ("GI Gambir Lama")
     function giKey(s){ return String(s||'').toLowerCase().replace(/\bgi\b/g,' ').replace(/[-_\s]*\d+\s*$/,'').replace(/[^a-z0-9]/g,''); }
     function matchGI(n){
       const k=giKey(n.gardu); if(!k||k==='umum') return null;
@@ -389,7 +402,6 @@
       document.getElementById('loading').style.display='none';
     }
 
-    // Koordinat PERKIRAAN. Ganti dengan koordinat sebenarnya, atau sediakan data gardu dari spreadsheet (action=gardu).
     function getDefaultGarduData(){
       return [
         {'kode gardu':'GI-MNT','nama gardu induk':'GI Menteng','latitude':-6.1944,'longitude':106.8229,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Menteng, Gambir','jumlah penyulang':12},
@@ -407,7 +419,6 @@
     function createGarduIcon(){
       return L.divIcon({className:'',html:'<div class="gi-pin">'+ico('bolt',18)+'</div>',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-17]});
     }
-    // dx,dy = pergeseran ikon dalam piksel layar dari titik gardu induk (supaya catatan mengelilingi GI, bukan menumpuk)
     function createNoteIcon(status,dx,dy){
       dx=dx||0; dy=dy||0;
       const c=(STATUS[status]||STATUS.open).color;
@@ -432,7 +443,6 @@
     }
     function createNotePopup(n){
       const st=STATUS[n.status]||STATUS.open;
-      const head=[n.kode,n.gardu&&n.gardu!=='UMUM'?n.gardu:''].filter(Boolean).join(' • ')||'Catatan';
       return '<div class="popup-content"><div class="popup-header"><div class="popup-icon" style="background:'+st.color+'">'+ico('doc',20)+'</div>'
         +'<div><div class="popup-title">'+esc(n.kode||'Catatan')+'</div><div class="popup-subtitle">'+esc(n.gardu&&n.gardu!=='UMUM'?n.gardu:'Umum')+'</div></div></div>'
         +'<div class="popup-row"><span class="popup-label">Status</span><span class="status-badge '+n.status+'">'+st.label+'</span></div>'
@@ -442,7 +452,6 @@
         +row('clock','Waktu',esc(fmtTs(n.ts)))+'</div>';
     }
 
-    // Catatan setelah filter Gardu Induk + pencarian (belum difilter status → dipakai untuk hitungan)
     function baseNotes(){
       const q=currentSearch.trim().toLowerCase();
       return notesData.filter(n=>{
@@ -466,7 +475,6 @@
       document.getElementById('countDone').textContent=cnt.done;
       const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
 
-      // Gardu Induk
       garduData.forEach(g=>{
         if(currentGarduFilter&&g.kode!==currentGarduFilter) return;
         if(q){
@@ -479,7 +487,6 @@
         garduLayer.addLayer(m);
       });
 
-      // Catatan: koordinat sendiri bila ada, selain itu mengelilingi Gardu Induk-nya
       const groups=new Map(); let unplaced=0;
       visible.forEach(n=>{
         if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -544,17 +551,19 @@
       hydrateIcons();
       setProgress('Membuka peta...');
       map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,zoomControl:false});
-      L.control.zoom({position:'topright'}).addTo(map);   // di kanan atas agar tidak tertutup legenda
+      L.control.zoom({position:'topright'}).addTo(map);
       garduLayer=L.layerGroup().addTo(map);
       noteLayer=L.layerGroup().addTo(map);
       const savedTile=localStorage.getItem('denah_tile');
-      setTileLayer(TILE_LAYERS[savedTile]?savedTile:'osm');      // tile lama (mis. CARTO) tersimpan → otomatis diganti
+      setTileLayer(TILE_LAYERS[savedTile]?savedTile:'osm');
       applyTheme(localStorage.getItem('denah_theme')==='dark');
-      document.getElementById('sidebarHandle').innerHTML=ico('chev-left',16);
+      refreshHandleIcon();
       if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
       setProgress('Memuat data...');
       loadData();
     });
+    // Perbarui ikon handle saat orientasi/ukuran berubah agar panah selalu benar
+    window.addEventListener('resize',()=>{ clearTimeout(window._rz); window._rz=setTimeout(refreshHandleIcon,200); });
   </script>
 </body>
 </html>
