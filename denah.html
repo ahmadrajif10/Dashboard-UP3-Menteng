@@ -23,13 +23,17 @@
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:'Inter',system-ui,sans-serif;background:#0b1220}
     #map{height:100vh;width:100%;z-index:1;background:#e5e7eb;transition:background .3s}
-    body.dark #map{background:#0b1220}
     .ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
 
-    /* Tema gelap: HANYA tile peta yang difilter (marker & popup tetap warna asli) */
-    body.dark .leaflet-tile-pane{
-      filter:invert(1) hue-rotate(200deg) brightness(.9) contrast(1.1) saturate(1.4);
-    }
+    /* ===== GAYA PETA (filter hanya pada tile, marker/popup tetap warna asli) ===== */
+    #map.map-style-night{background:#0b1220}
+    #map.map-style-neon{background:#06101c}
+    #map.map-style-print{background:#101418}
+    #map.map-style-night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(1.15) saturate(.9)}
+    #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
+    #map.map-style-sepia .leaflet-tile-pane{filter:sepia(.85) contrast(1.05) brightness(1.05)}
+    #map.map-style-contrast .leaflet-tile-pane{filter:grayscale(1) contrast(1.45) brightness(1.05)}
+    #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
 
     /* ===== Header ===== */
     .header{position:absolute;top:0;left:0;right:0;z-index:1000;
@@ -50,7 +54,7 @@
     .back-btn:hover{background:rgba(255,255,255,.32)}
 
     /* ===== Panel (sidebar + handle dalam satu wrapper) ===== */
-    .panel{position:absolute;top:84px;left:0;z-index:1000;display:flex;align-items:flex-start;
+    .panel{position:absolute;top:84px;left:0;z-index:1000;display:flex;align-items:center;
       transition:transform .35s cubic-bezier(.4,0,.2,1)}
     .panel.collapsed{transform:translateX(calc(-1 * (var(--sb-left) + var(--sb-w))))}
     .sidebar{margin-left:var(--sb-left);width:var(--sb-w);background:var(--panel-bg);color:var(--panel-text);
@@ -179,7 +183,7 @@
       <div><h1>Denah Lokasi Gardu</h1><p>PLN UP2D Menteng • Peta Interaktif</p></div>
     </div>
     <div class="header-actions">
-      <button id="themeBtn" class="theme-btn" onclick="toggleTheme()" title="Ganti tema terang/gelap"></button>
+      <button id="themeBtn" class="theme-btn" onclick="toggleTheme()" title="Ganti tema antarmuka"></button>
       <a href="index.html" class="back-btn"><span data-ico="arrow-left" data-size="16"></span>Kembali</a>
     </div>
   </div>
@@ -205,10 +209,15 @@
       </div>
       <div class="filter-group">
         <h3><span data-ico="map" data-size="14"></span>Jenis Peta</h3>
-        <select id="tileSelector" onchange="changeTileLayer(this.value)">
-          <option value="osm">OpenStreetMap (Standar)</option>
-          <option value="osm-fr">OpenStreetMap (Prancis)</option>
-          <option value="osm-de">OpenStreetMap (Jerman)</option>
+        <select id="tileSelector" onchange="changeMapStyle(this.value)">
+          <option value="standard">Peta Standar</option>
+          <option value="warm">Peta Hangat</option>
+          <option value="detail">Peta Detail</option>
+          <option value="night">Peta Malam</option>
+          <option value="neon">Peta Neon</option>
+          <option value="sepia">Peta Sepia</option>
+          <option value="contrast">Peta Kontras</option>
+          <option value="print">Peta Cetak</option>
         </select>
       </div>
       <button class="reset-btn" onclick="resetFilters()"><span data-ico="refresh" data-size="15"></span>Reset Filter</button>
@@ -234,11 +243,18 @@
     const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
     const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
 
-    // Tile gratis tanpa API key (CARTO dark sekarang wajib API key → tidak dipakai)
-    const TILE_LAYERS={
-      'osm':   {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',        attribution:'© OpenStreetMap contributors'},
-      'osm-fr':{url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', attribution:'© OpenStreetMap France'},
-      'osm-de':{url:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',         attribution:'© OpenStreetMap Deutschland'}
+    // Setiap gaya = sumber tile + nama tampilan (tanpa menyebut provider) + atribusi.
+    // Gaya "night/neon/sepia/contrast/print" memakai sumber yang sama dengan "standard"
+    // tapi bedanya dibuat lewat CSS filter → perbedaan visual sangat mencolok, tetap gratis & tanpa API key.
+    const STYLES={
+      standard:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'},
+      warm:    {url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', attr:'© OpenStreetMap contributors'},
+      detail:  {url:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',    attr:'© OpenStreetMap contributors'},
+      night:   {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'},
+      neon:    {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'},
+      sepia:   {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'},
+      contrast:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'},
+      print:   {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',   attr:'© OpenStreetMap contributors'}
     };
     const STATUS={
       open:    {label:'Gangguan / Baru',  color:'#e11d48'},
@@ -273,7 +289,7 @@
     function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     /* ================= STATE ================= */
-    let map,currentTileLayer,currentTileKey='osm',isDark=false,sidebarOpen=true,tileErrors=0;
+    let map,currentTileLayer,currentStyleKey='standard',isDark=false,sidebarOpen=true,tileErrors=0;
     let garduData=[],notesData=[],garduLayer,noteLayer,notesError=false,usedDefaultGardu=false;
     let currentFilter='all',currentSearch='',currentGarduFilter='';
     const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
@@ -281,13 +297,13 @@
     function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
     function showToast(msg,ms){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>{t.style.display='none';},ms||4000); }
 
-    /* ================= TEMA ================= */
+    /* ================= TEMA (hanya mengubah antarmuka panel, bukan peta) ================= */
     function applyTheme(dark){
       isDark=dark;
       document.body.classList.toggle('dark',dark);
       const btn=document.getElementById('themeBtn');
       btn.innerHTML=ico(dark?'sun':'moon',16)+'<span>'+(dark?'Terang':'Gelap')+'</span>';
-      btn.title=dark?'Beralih ke tema terang':'Beralih ke tema gelap';
+      btn.title=dark?'Beralih ke antarmuka terang':'Beralih ke antarmuka gelap';
       localStorage.setItem('denah_theme',dark?'dark':'light');
     }
     function toggleTheme(){ applyTheme(!isDark); }
@@ -295,9 +311,7 @@
     /* ================= PANEL / HANDLE ================= */
     function refreshHandleIcon(){
       const h=document.getElementById('sidebarHandle');
-      let ic;
-      if(isMobile()) ic=sidebarOpen?'chev-down':'chev-up';   // mobile: tutup=ke bawah, buka=ke atas
-      else           ic=sidebarOpen?'chev-left':'chev-right'; // desktop: tutup=ke kiri, buka=ke kanan
+      const ic=isMobile()?(sidebarOpen?'chev-down':'chev-up'):(sidebarOpen?'chev-left':'chev-right');
       h.innerHTML=ico(ic,16);
       h.title=sidebarOpen?'Tutup panel filter':'Buka panel filter';
     }
@@ -308,18 +322,25 @@
       localStorage.setItem('denah_sidebar',sidebarOpen?'open':'closed');
     }
 
-    /* ================= TILE ================= */
-    function setTileLayer(key){
-      if(currentTileLayer) map.removeLayer(currentTileLayer);
-      const cfg=TILE_LAYERS[key]||TILE_LAYERS.osm;
-      tileErrors=0;
-      currentTileLayer=L.tileLayer(cfg.url,{attribution:cfg.attribution,maxZoom:19}).addTo(map);
-      currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile peta gagal dimuat. Coba ganti "Jenis Peta" atau muat ulang halaman.',6000); });
-      currentTileKey=key;
-      const sel=document.getElementById('tileSelector'); if(sel) sel.value=key;
-      localStorage.setItem('denah_tile',key);
+    /* ================= GAYA PETA ================= */
+    function applyStyleClass(key){
+      const c=document.getElementById('map').classList;
+      Object.keys(STYLES).forEach(k=>c.remove('map-style-'+k));
+      c.add('map-style-'+key);
     }
-    function changeTileLayer(key){ setTileLayer(key); }
+    function setMapStyle(key){
+      if(!STYLES[key]) key='standard';
+      if(currentTileLayer) map.removeLayer(currentTileLayer);
+      const cfg=STYLES[key];
+      tileErrors=0;
+      currentTileLayer=L.tileLayer(cfg.url,{attribution:cfg.attr,maxZoom:19}).addTo(map);
+      currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile gagal dimuat. Coba ganti "Jenis Peta" atau muat ulang halaman.',6000); });
+      applyStyleClass(key);
+      currentStyleKey=key;
+      const sel=document.getElementById('tileSelector'); if(sel) sel.value=key;
+      localStorage.setItem('denah_style',key);
+    }
+    function changeMapStyle(key){ setMapStyle(key); }
 
     /* ================= DATA ================= */
     function lower(r){ const o={}; Object.keys(r||{}).forEach(k=>{ o[String(k).toLowerCase().trim()]=r[k]; }); return o; }
@@ -554,15 +575,14 @@
       L.control.zoom({position:'topright'}).addTo(map);
       garduLayer=L.layerGroup().addTo(map);
       noteLayer=L.layerGroup().addTo(map);
-      const savedTile=localStorage.getItem('denah_tile');
-      setTileLayer(TILE_LAYERS[savedTile]?savedTile:'osm');
+      const saved=localStorage.getItem('denah_style');
+      setMapStyle(STYLES[saved]?saved:'standard');
       applyTheme(localStorage.getItem('denah_theme')==='dark');
       refreshHandleIcon();
       if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
       setProgress('Memuat data...');
       loadData();
     });
-    // Perbarui ikon handle saat orientasi/ukuran berubah agar panah selalu benar
     window.addEventListener('resize',()=>{ clearTimeout(window._rz); window._rz=setTimeout(refreshHandleIcon,200); });
   </script>
 </body>
