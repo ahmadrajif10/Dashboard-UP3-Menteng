@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Denah Lokasi Gardu - PLN UP2D Menteng</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: #f1f5f9; }
+    
+    #map { height: 100vh; width: 100%; z-index: 1; }
+    
+    /* Header */
+    .header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: linear-gradient(135deg, #14a2ba 0%, #0f869b 100%);
+      color: white;
+      padding: 12px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header h1 { font-size: 18px; font-weight: 700; }
+    .header p { font-size: 12px; opacity: 0.9; }
+    .back-btn {
+      background: rgba(255,255,255,0.2);
+      color: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13px;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.3); transform: translateY(-1px); }
+    
+    /* Sidebar Filter */
+    .sidebar {
+      position: absolute;
+      top: 80px;
+      left: 20px;
+      z-index: 1000;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      padding: 16px;
+      width: 280px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
+    }
+    .sidebar h3 {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .filter-group { margin-bottom: 14px; }
+    .filter-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .filter-group input, .filter-group select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+    .filter-group input:focus, .filter-group select:focus {
+      outline: none;
+      border-color: #14a2ba;
+      box-shadow: 0 0 0 3px rgba(20,162,186,0.1);
+    }
+    .status-filters { display: flex; flex-direction: column; gap: 6px; }
+    .status-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .status-btn:hover { background: #f8fafc; }
+    .status-btn.active {
+      background: #14a2ba;
+      color: white;
+      border-color: #14a2ba;
+    }
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-dot.open { background: #e11d48; }
+    .status-dot.progress { background: #f59e0b; }
+    .status-dot.done { background: #10b981; }
+    .status-dot.all { background: #14a2ba; }
+    .count-badge {
+      margin-left: auto;
+      background: rgba(0,0,0,0.08);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+    .status-btn.active .count-badge { background: rgba(255,255,255,0.25); }
+    
+    /* Legend */
+    .legend {
+      position: absolute;
+      bottom: 30px;
+      right: 20px;
+      z-index: 1000;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      padding: 14px 16px;
+      font-size: 12px;
+    }
+    .legend h4 {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    .legend-icon {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    }
+    .legend-icon.gardu { background: #14a2ba; border-radius: 4px; }
+    .legend-icon.open { background: #e11d48; }
+    .legend-icon.progress { background: #f59e0b; }
+    .legend-icon.done { background: #10b981; }
+    
+    /* Loading */
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2000;
+      background: white;
+      padding: 24px 32px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      text-align: center;
+    }
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #e2e8f0;
+      border-top-color: #14a2ba;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading p { font-size: 13px; color: #475569; font-weight: 500; }
+    
+    /* Popup custom */
+    .custom-popup .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .custom-popup .leaflet-popup-content {
+      margin: 0;
+      padding: 0;
+    }
+    .popup-content {
+      padding: 14px 16px;
+      min-width: 220px;
+    }
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .popup-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .popup-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1.3;
+    }
+    .popup-subtitle {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .popup-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+    .popup-label {
+      color: #64748b;
+      font-weight: 500;
+    }
+    .popup-value {
+      color: #1e293b;
+      font-weight: 600;
+      text-align: right;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      color: white;
+    }
+    .status-badge.open { background: #e11d48; }
+    .status-badge.progress { background: #f59e0b; }
+    .status-badge.done { background: #10b981; }
+    
+    /* Stats bar */
+    .stats-bar {
+      position: absolute;
+      top: 80px;
+      right: 20px;
+      z-index: 1000;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      padding: 12px 16px;
+      display: flex;
+      gap: 20px;
+    }
+    .stat-item { text-align: center; }
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1e293b;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 10px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+      font-weight: 600;
+    }
+    .stat-divider {
+      width: 1px;
+      background: #e2e8f0;
+    }
+    
+    @media (max-width: 768px) {
+      .sidebar {
+        width: calc(100% - 40px);
+        top: auto;
+        bottom: 20px;
+        left: 20px;
+        right: 20px;
+        max-height: 40vh;
+      }
+      .stats-bar {
+        top: auto;
+        bottom: calc(40vh + 40px);
+        right: 20px;
+        left: 20px;
+        justify-content: space-around;
+      }
+      .legend { bottom: 20px; right: 20px; }
+      .header h1 { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading -->
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <p>Memuat data gardu & catatan...</p>
+  </div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div>
+        <h1>🗺️ Denah Lokasi Gardu</h1>
+        <p>PLN UP2D Menteng • Peta Interaktif</p>
+      </div>
+    </div>
+    <a href="index.html" class="back-btn">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+      </svg>
+      Kembali ke Dashboard
+    </a>
+  </div>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="statsBar" style="display:none;">
+    <div class="stat-item">
+      <div class="stat-value" id="statGardu">0</div>
+      <div class="stat-label">Gardu</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-value" id="statOpen" style="color:#e11d48;">0</div>
+      <div class="stat-label">Baru</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statProgress" style="color:#f59e0b;">0</div>
+      <div class="stat-label">Proses</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="statDone" style="color:#10b981;">0</div>
+      <div class="stat-label">Selesai</div>
+    </div>
+  </div>
+
+  <!-- Sidebar Filter -->
+  <div class="sidebar">
+    <div class="filter-group">
+      <h3>🔍 Pencarian</h3>
+      <input type="text" id="searchInput" placeholder="Cari gardu atau catatan...">
+    </div>
+    
+    <div class="filter-group">
+      <h3>📊 Filter Status Catatan</h3>
+      <div class="status-filters">
+        <button class="status-btn active" data-filter="all" onclick="setFilter('all')">
+          <span class="status-dot all"></span>
+          Semua Catatan
+          <span class="count-badge" id="countAll">0</span>
+        </button>
+        <button class="status-btn" data-filter="open" onclick="setFilter('open')">
+          <span class="status-dot open"></span>
+          Gangguan / Baru
+          <span class="count-badge" id="countOpen">0</span>
+        </button>
+        <button class="status-btn" data-filter="progress" onclick="setFilter('progress')">
+          <span class="status-dot progress"></span>
+          Dalam Pengerjaan
+          <span class="count-badge" id="countProgress">0</span>
+        </button>
+        <button class="status-btn" data-filter="done" onclick="setFilter('done')">
+          <span class="status-dot done"></span>
+          Selesai / Normal
+          <span class="count-badge" id="countDone">0</span>
+        </button>
+      </div>
+    </div>
+    
+    <div class="filter-group">
+      <h3>🏭 Filter Gardu</h3>
+      <select id="garduFilter" onchange="applyFilters()">
+        <option value="">Semua Gardu Induk</option>
+      </select>
+    </div>
+    
+    <button onclick="resetFilters()" style="width:100%;padding:8px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
+      🔄 Reset Filter
+    </button>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <h4>Keterangan</h4>
+    <div class="legend-item">
+      <div class="legend-icon gardu"></div>
+      <span>Gardu Induk</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-icon open"></div>
+      <span>Gangguan / Baru</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-icon progress"></div>
+      <span>Dalam Pengerjaan</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-icon done"></div>
+      <span>Selesai / Normal</span>
+    </div>
+  </div>
+
+  <!-- Map Container -->
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <script>
+    /* ================= KONFIGURASI ================= */
+    // ⚠️ GANTI DENGAN URL APPS SCRIPT ANDA
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
+    
+    // Koordinat default (Jakarta Pusat - area UP2D Menteng)
+    const DEFAULT_CENTER = [-6.1944, 106.8229];
+    const DEFAULT_ZOOM = 13;
+    
+    /* ================= STATE ================= */
+    let map;
+    let garduData = [];
+    let notesData = [];
+    let garduMarkers = [];
+    let noteMarkers = [];
+    let currentFilter = 'all';
+    let currentSearch = '';
+    let currentGarduFilter = '';
+    
+    /* ================= INISIALISASI ================= */
+    function initMap() {
+      map = L.map('map', {
+        center: DEFAULT_CENTER,
+        zoom: DEFAULT_ZOOM,
+        zoomControl: false
+      });
+      
+      // Tambahkan zoom control di posisi kanan bawah
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+      
+      // Tile layer OpenStreetMap
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(map);
+      
+      // Load data
+      loadData();
+    }
+    
+    async function loadData() {
+      try {
+        // Load data gardu dan notes secara paralel
+        const [garduRes, notesRes] = await Promise.all([
+          fetch(APPS_SCRIPT_URL + 'gardu').catch(() => null),
+          fetch(APPS_SCRIPT_URL + 'notes').catch(() => null)
+        ]);
+        
+        if (garduRes && garduRes.ok) {
+          const data = await garduRes.json();
+          garduData = Array.isArray(data) ? data : (data.data || []);
+        }
+        
+        if (notesRes && notesRes.ok) {
+          const data = await notesRes.json();
+          notesData = Array.isArray(data) ? data : (data.data || []);
+        }
+        
+        // Jika data gardu kosong, gunakan data default
+        if (garduData.length === 0) {
+          garduData = getDefaultGarduData();
+        }
+        
+        renderMarkers();
+        updateStats();
+        populateGarduFilter();
+        
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('statsBar').style.display = 'flex';
+        
+      } catch (error) {
+        console.error('Error loading data:', error);
+        document.getElementById('loading').innerHTML = `
+          <div style="color:#e11d48;font-size:14px;font-weight:600;">⚠️ Gagal memuat data</div>
+          <p style="font-size:12px;color:#64748b;margin-top:8px;">${error.message}</p>
+          <button onclick="location.reload()" style="margin-top:12px;padding:8px 16px;background:#14a2ba;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:600;">🔄 Coba Lagi</button>
+        `;
+      }
+    }
+    
+    /* ================= DATA DEFAULT (jika spreadsheet belum siap) ================= */
+    function getDefaultGarduData() {
+      return [
+        { 'kode gardu': 'GI-MNT', 'nama gardu induk': 'GI Menteng', 'latitude': -6.1944, 'longitude': 106.8229, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Menteng, Gambir', 'jumlah penyulang': 12 },
+        { 'kode gardu': 'GI-GMB', 'nama gardu induk': 'GI Gambir Lama', 'latitude': -6.1754, 'longitude': 106.8272, 'kapasitas (mva)': 40, 'status': 'Aktif', 'area layanan': 'Gambir, Cideng', 'jumlah penyulang': 8 },
+        { 'kode gardu': 'GI-GRG', 'nama gardu induk': 'GI Grogol', 'latitude': -6.1589, 'longitude': 106.7889, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Grogol, Slipi', 'jumlah penyulang': 10 },
+        { 'kode gardu': 'GI-KBJ', 'nama gardu induk': 'GI Kebon Jeruk', 'latitude': -6.1951, 'longitude': 106.7693, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Kebon Jeruk, Meruya', 'jumlah penyulang': 9 },
+        { 'kode gardu': 'GI-MGR', 'nama gardu induk': 'GI Manggarai', 'latitude': -6.2219, 'longitude': 106.8508, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Manggarai, Tebet', 'jumlah penyulang': 11 },
+        { 'kode gardu': 'GI-STB', 'nama gardu induk': 'GI Setiabudi', 'latitude': -6.2242, 'longitude': 106.8378, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Setiabudi, Kuningan', 'jumlah penyulang': 10 },
+        { 'kode gardu': 'GI-DKT', 'nama gardu induk': 'GI Dukuh Atas', 'latitude': -6.2088, 'longitude': 106.8317, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'Dukuh Atas, Thamrin', 'jumlah penyulang': 8 },
+        { 'kode gardu': 'GI-AGP', 'nama gardu induk': 'GI AGP', 'latitude': -6.1825, 'longitude': 106.8439, 'kapasitas (mva)': 60, 'status': 'Aktif', 'area layanan': 'AGP, Matraman', 'jumlah penyulang': 10 }
+      ];
+    }
+    
+    /* ================= RENDER MARKERS ================= */
+    function renderMarkers() {
+      // Clear existing markers
+      garduMarkers.forEach(m => map.removeLayer(m));
+      noteMarkers.forEach(m => map.removeLayer(m));
+      garduMarkers = [];
+      noteMarkers = [];
+      
+      // Render gardu markers
+      garduData.forEach(g => {
+        const lat = parseFloat(g['latitude'] || g['Latitude'] || g['LATITUDE']);
+        const lng = parseFloat(g['longitude'] || g['Longitude'] || g['LONGITUDE']);
+        
+        if (isNaN(lat) || isNaN(lng)) return;
+        
+        // Filter by gardu
+        if (currentGarduFilter && (g['kode gardu'] || '').toLowerCase() !== currentGarduFilter.toLowerCase()) {
+          return;
+        }
+        
+        // Filter by search
+        if (currentSearch) {
+          const searchLower = currentSearch.toLowerCase();
+          const garduName = (g['nama gardu induk'] || '').toLowerCase();
+          const garduCode = (g['kode gardu'] || '').toLowerCase();
+          if (!garduName.includes(searchLower) && !garduCode.includes(searchLower)) {
+            return;
+          }
+        }
+        
+        const marker = L.marker([lat, lng], {
+          icon: createGarduIcon()
+        }).addTo(map);
+        
+        const popupContent = createGarduPopup(g);
+        marker.bindPopup(popupContent, { className: 'custom-popup', maxWidth: 300 });
+        
+        garduMarkers.push(marker);
+      });
+      
+      // Render note markers
+      notesData.forEach(n => {
+        const status = (n['status'] || 'open').toLowerCase();
+        
+        // Filter by status
+        if (currentFilter !== 'all' && status !== currentFilter) {
+          return;
+        }
+        
+        // Filter by gardu
+        const noteGardu = (n['gardu induk'] || n['gardu'] || '').toLowerCase();
+        if (currentGarduFilter && !noteGardu.includes(currentGarduFilter.toLowerCase())) {
+          return;
+        }
+        
+        // Filter by search
+        if (currentSearch) {
+          const searchLower = currentSearch.toLowerCase();
+          const text = (n['penyebab'] || n['text'] || '').toLowerCase();
+          const kode = (n['kode gardu'] || n['kode'] || '').toLowerCase();
+          const gardu = noteGardu;
+          if (!text.includes(searchLower) && !kode.includes(searchLower) && !gardu.includes(searchLower)) {
+            return;
+          }
+        }
+        
+        // Try to get coordinates from gardu data
+        const kode = (n['kode gardu'] || n['kode'] || '').trim();
+        const garduInfo = garduData.find(g => 
+          (g['kode gardu'] || '').toLowerCase() === kode.toLowerCase() ||
+          (g['nama gardu induk'] || '').toLowerCase().includes(kode.toLowerCase())
+        );
+        
+        let lat, lng;
+        if (garduInfo) {
+          lat = parseFloat(garduInfo['latitude'] || garduInfo['Latitude']);
+          lng = parseFloat(garduInfo['longitude'] || garduInfo['Longitude']);
+        } else {
+          lat = parseFloat(n['y'] || n['latitude'] || n['lat']);
+          lng = parseFloat(n['x'] || n['longitude'] || n['lng']);
+        }
+        
+        if (isNaN(lat) || isNaN(lng)) return;
+        
+        const marker = L.marker([lat, lng], {
+          icon: createNoteIcon(status)
+        }).addTo(map);
+        
+        const popupContent = createNotePopup(n);
+        marker.bindPopup(popupContent, { className: 'custom-popup', maxWidth: 300 });
+        
+        noteMarkers.push(marker);
+      });
+    }
+    
+    /* ================= ICONS ================= */
+    function createGarduIcon() {
+      return L.divIcon({
+        className: 'custom-gardu-icon',
+        html: `<div style="
+          background: #14a2ba;
+          width: 32px;
+          height: 32px;
+          border-radius: 6px;
+          border: 3px solid white;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: white;
+          font-weight: bold;
+          font-size: 14px;
+        ">⚡</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        popupAnchor: [0, -16]
+      });
+    }
+    
+    function createNoteIcon(status) {
+      const colors = {
+        open: '#e11d48',
+        progress: '#f59e0b',
+        done: '#10b981'
+      };
+      const color = colors[status] || '#14a2ba';
+      
+      return L.divIcon({
+        className: 'custom-note-icon',
+        html: `<div style="
+          background: ${color};
+          width: 24px;
+          height: 24px;
+          border-radius: 50%;
+          border: 3px solid white;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+          animation: pulse 2s infinite;
+        "></div>
+        <style>
+          @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(${status === 'open' ? '225,29,72' : status === 'progress' ? '245,158,11' : '16,185,129'}, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(${status === 'open' ? '225,29,72' : status === 'progress' ? '245,158,11' : '16,185,129'}, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(${status === 'open' ? '225,29,72' : status === 'progress' ? '245,158,11' : '16,185,129'}, 0); }
+          }
+        </style>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -12]
+      });
+    }
+    
+    /* ================= POPUP CONTENT ================= */
+    function createGarduPopup(g) {
+      const name = g['nama gardu induk'] || 'Gardu Induk';
+      const code = g['kode gardu'] || '-';
+      const capacity = g['kapasitas (mva)'] || '-';
+      const status = g['status'] || 'Aktif';
+      const area = g['area layanan'] || '-';
+      const feeders = g['jumlah penyulang'] || '-';
+      const address = g['alamat'] || '';
+      
+      // Count notes for this gardu
+      const noteCount = notesData.filter(n => 
+        (n['gardu induk'] || n['gardu'] || '').toLowerCase().includes(code.toLowerCase()) ||
+        (n['gardu induk'] || n['gardu'] || '').toLowerCase().includes(name.toLowerCase())
+      ).length;
+      
+      const openNotes = notesData.filter(n => 
+        ((n['gardu induk'] || n['gardu'] || '').toLowerCase().includes(code.toLowerCase()) ||
+        (n['gardu induk'] || n['gardu'] || '').toLowerCase().includes(name.toLowerCase())) &&
+        (n['status'] || 'open').toLowerCase() === 'open'
+      ).length;
+      
+      return `
+        <div class="popup-content">
+          <div class="popup-header">
+            <div class="popup-icon" style="background:#14a2ba;">⚡</div>
+            <div>
+              <div class="popup-title">${name}</div>
+              <div class="popup-subtitle">${code}</div>
+            </div>
+          </div>
+          ${address ? `<div class="popup-row"><span class="popup-label">📍 Alamat</span><span class="popup-value">${address}</span></div>` : ''}
+          <div class="popup-row"><span class="popup-label">⚡ Kapasitas</span><span class="popup-value">${capacity} MVA</span></div>
+          <div class="popup-row"><span class="popup-label">📊 Status</span><span class="popup-value">${status}</span></div>
+          <div class="popup-row"><span class="popup-label">🗺️ Area</span><span class="popup-value">${area}</span></div>
+          <div class="popup-row"><span class="popup-label">🔌 Penyulang</span><span class="popup-value">${feeders}</span></div>
+          <div class="popup-row" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;">
+            <span class="popup-label">📝 Catatan</span>
+            <span class="popup-value">${noteCount} total${openNotes > 0 ? ` • <span style="color:#e11d48;font-weight:700;">${openNotes} baru</span>` : ''}</span>
+          </div>
+        </div>
+      `;
+    }
+    
+    function createNotePopup(n) {
+      const status = (n['status'] || 'open').toLowerCase();
+      const statusLabels = {
+        open: 'Gangguan / Baru',
+        progress: 'Dalam Pengerjaan',
+        done: 'Selesai / Normal'
+      };
+      const kode = n['kode gardu'] || n['kode'] || '-';
+      const gardu = n['gardu induk'] || n['gardu'] || '-';
+      const text = n['penyebab'] || n['text'] || '(tanpa deskripsi)';
+      const penyulang = n['penyulang'] || '-';
+      const gh = n['gardu hubung'] || '-';
+      
+      let timestamp = '-';
+      if (n['tanggal'] || n['ts']) {
+        try {
+          const d = new Date(n['tanggal'] || n['ts']);
+          timestamp = d.toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch(e) {}
+      }
+      
+      return `
+        <div class="popup-content">
+          <div class="popup-header">
+            <div class="popup-icon" style="background:${status === 'open' ? '#e11d48' : status === 'progress' ? '#f59e0b' : '#10b981'};">📝</div>
+            <div>
+              <div class="popup-title">${kode}</div>
+              <div class="popup-subtitle">${gardu}</div>
+            </div>
+          </div>
+          <div class="popup-row">
+            <span class="popup-label">Status</span>
+            <span class="status-badge ${status}">${statusLabels[status] || status}</span>
+          </div>
+          <div class="popup-row" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <span class="popup-label">📋 Catatan</span>
+            <span class="popup-value" style="text-align:left;font-weight:500;">${text}</span>
+          </div>
+          ${penyulang !== '-' ? `<div class="popup-row"><span class="popup-label">🔌 Penyulang</span><span class="popup-value">${penyulang}</span></div>` : ''}
+          ${gh !== '-' ? `<div class="popup-row"><span class="popup-label">🏭 Gardu Hubung</span><span class="popup-value">${gh}</span></div>` : ''}
+          <div class="popup-row"><span class="popup-label">🕐 Waktu</span><span class="popup-value">${timestamp}</span></div>
+        </div>
+      `;
+    }
+    
+    /* ================= FILTER & SEARCH ================= */
+    function setFilter(filter) {
+      currentFilter = filter;
+      
+      // Update button states
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === filter);
+      });
+      
+      renderMarkers();
+    }
+    
+    function applyFilters() {
+      currentGarduFilter = document.getElementById('garduFilter').value;
+      renderMarkers();
+    }
+    
+    function resetFilters() {
+      currentFilter = 'all';
+      currentSearch = '';
+      currentGarduFilter = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('garduFilter').value = '';
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === 'all');
+      });
+      renderMarkers();
+      updateStats();
+    }
+    
+    // Search input handler
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      currentSearch = e.target.value;
+      renderMarkers();
+    });
+    
+    /* ================= STATS & UI ================= */
+    function updateStats() {
+      document.getElementById('statGardu').textContent = garduData.length;
+      
+      const open = notesData.filter(n => (n['status'] || 'open').toLowerCase() === 'open').length;
+      const progress = notesData.filter(n => (n['status'] || '').toLowerCase() === 'progress').length;
+      const done = notesData.filter(n => (n['status'] || '').toLowerCase() === 'done').length;
+      
+      document.getElementById('statOpen').textContent = open;
+      document.getElementById('statProgress').textContent = progress;
+      document.getElementById('statDone').textContent = done;
+      
+      document.getElementById('countAll').textContent = notesData.length;
+      document.getElementById('countOpen').textContent = open;
+      document.getElementById('countProgress').textContent = progress;
+      document.getElementById('countDone').textContent = done;
+    }
+    
+    function populateGarduFilter() {
+      const select = document.getElementById('garduFilter');
+      const uniqueGardu = [...new Set(garduData.map(g => g['kode gardu'] || g['nama gardu induk']))].filter(Boolean);
+      
+      uniqueGardu.forEach(g => {
+        const option = document.createElement('option');
+        option.value = g;
+        option.textContent = g;
+        select.appendChild(option);
+      });
+    }
+    
+    /* ================= INIT ================= */
+    window.addEventListener('DOMContentLoaded', initMap);
+  </script>
+</body>
+</html>
