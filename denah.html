@@ -8,22 +8,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* ============ THEME TOKENS ============ */
     :root{
-      --panel-bg:#ffffff; --panel-text:#1e293b; --panel-sub:#64748b;
-      --panel-border:#e2e8f0; --input-bg:#f8fafc; --hover-bg:#f1f5f9;
-      --accent:#14a2ba; --shadow:0 4px 12px rgba(0,0,0,0.15);
+      --panel-bg:#ffffff;--panel-text:#1e293b;--panel-sub:#64748b;
+      --panel-border:#e2e8f0;--input-bg:#f8fafc;--hover-bg:#f1f5f9;
+      --accent:#14a2ba;--shadow:0 4px 12px rgba(0,0,0,.15);
     }
     body.dark{
-      --panel-bg:#0f172a; --panel-text:#e2e8f0; --panel-sub:#94a3b8;
-      --panel-border:#1e293b; --input-bg:#1e293b; --hover-bg:#1e293b;
-      --shadow:0 4px 16px rgba(0,0,0,0.55);
+      --panel-bg:#0f172a;--panel-text:#e2e8f0;--panel-sub:#94a3b8;
+      --panel-border:#1e293b;--input-bg:#1e293b;--hover-bg:#1e293b;
+      --shadow:0 4px 16px rgba(0,0,0,.55);
     }
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:'Inter',sans-serif;background:#0b1220;transition:background .3s}
     #map{height:100vh;width:100%;z-index:1}
 
-    /* ============ HEADER ============ */
+    /* ✅ Efek neon biru untuk tema gelap */
+    body.dark .leaflet-tile-pane{
+      filter:hue-rotate(195deg) saturate(1.6) brightness(1.1);
+    }
+
     .header{position:absolute;top:0;left:0;right:0;z-index:1000;
       background:linear-gradient(135deg,#14a2ba 0%,#0f869b 100%);color:#fff;
       padding:12px 20px;box-shadow:0 2px 8px rgba(0,0,0,.2);
@@ -39,7 +42,6 @@
       text-decoration:none;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:.2s}
     .back-btn:hover{background:rgba(255,255,255,.32)}
 
-    /* ============ SIDEBAR (bisa collapse) ============ */
     .sidebar{position:absolute;top:80px;left:20px;z-index:1000;background:var(--panel-bg);
       color:var(--panel-text);border-radius:12px;box-shadow:var(--shadow);padding:16px;width:280px;
       max-height:calc(100vh - 110px);overflow-y:auto;
@@ -69,16 +71,14 @@
       border-radius:8px;font-size:12px;font-weight:600;color:var(--panel-sub);cursor:pointer;transition:.2s}
     .reset-btn:hover{background:var(--panel-border)}
 
-    /* ============ HANDLE COLLAPSE ============ */
     .sidebar-handle{position:absolute;top:80px;left:300px;z-index:1001;width:26px;height:54px;
       background:var(--panel-bg);color:var(--panel-sub);border:1px solid var(--panel-border);
       border-left:none;border-radius:0 10px 10px 0;box-shadow:var(--shadow);cursor:pointer;
       display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;
-      transition:left .35s cubic-bezier(.4,0,.2,1),transform .3s}
+      transition:left .35s cubic-bezier(.4,0,.2,1)}
     .sidebar-handle:hover{color:var(--accent)}
     .sidebar-handle.collapsed{left:0;border-left:1px solid var(--panel-border);border-radius:0 10px 10px 0}
 
-    /* ============ LEGEND ============ */
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
       color:var(--panel-text);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px}
     .legend h4{font-size:11px;font-weight:700;color:var(--panel-sub);text-transform:uppercase;
@@ -88,15 +88,14 @@
     .legend-icon.gardu{background:var(--accent);border-radius:4px}
     .legend-icon.open{background:#e11d48}.legend-icon.progress{background:#f59e0b}.legend-icon.done{background:#10b981}
 
-    /* ============ LOADING ============ */
     .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2000;
       background:var(--panel-bg);color:var(--panel-text);padding:24px 32px;border-radius:12px;box-shadow:var(--shadow);text-align:center}
     .spinner{width:40px;height:40px;border:4px solid var(--panel-border);border-top-color:var(--accent);
       border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
     @keyframes spin{to{transform:rotate(360deg)}}
     .loading p{font-size:13px;color:var(--panel-sub);font-weight:500}
+    .loading .progress-text{font-size:11px;margin-top:8px;color:var(--panel-sub)}
 
-    /* ============ POPUP ============ */
     .custom-popup .leaflet-popup-content-wrapper{border-radius:12px;box-shadow:var(--shadow);
       background:var(--panel-bg);color:var(--panel-text)}
     .custom-popup .leaflet-popup-tip{background:var(--panel-bg)}
@@ -112,7 +111,6 @@
     .status-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;color:#fff}
     .status-badge.open{background:#e11d48}.status-badge.progress{background:#f59e0b}.status-badge.done{background:#10b981}
 
-    /* ============ RESPONSIVE ============ */
     @media (max-width:768px){
       .sidebar{top:auto;bottom:20px;left:20px;right:20px;width:auto;max-height:40vh}
       .sidebar.collapsed{transform:translateY(calc(100% + 30px));opacity:0}
@@ -124,18 +122,21 @@
   </style>
 </head>
 <body>
-  <div id="loading" class="loading"><div class="spinner"></div><p>Memuat peta & data...</p></div>
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <p>Memuat peta & data...</p>
+    <p class="progress-text" id="progressText">Inisialisasi...</p>
+  </div>
 
   <div class="header">
     <div><h1>🗺️ Denah Lokasi Gardu</h1><p>PLN UP2D Menteng • Peta Interaktif</p></div>
     <div class="header-actions">
-      <button id="themeBtn" class="icon-btn" onclick="toggleTheme()" title="Ganti tema terang/gelap">🌙</button>
+      <button id="themeBtn" class="icon-btn" onclick="toggleTheme()" title="Ganti tema">🌙</button>
       <a href="index.html" class="back-btn">← Kembali</a>
     </div>
   </div>
 
-  <!-- Handle collapse sidebar -->
-  <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel filter">◀</button>
+  <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel">◀</button>
 
   <div class="sidebar" id="sidebar">
     <div class="filter-group"><h3>🔍 Pencarian</h3>
@@ -153,8 +154,8 @@
       <select id="tileSelector" onchange="changeTileLayer(this.value)">
         <option value="carto-light">Terang (Positron)</option>
         <option value="carto-voyager">Voyager (Detail)</option>
-        <option value="dark-blue">Gelap Neon (Dark Blue)</option>
         <option value="carto-dark">Gelap (Dark Matter)</option>
+        <option value="carto-dark-nolabels">Gelap Tanpa Label</option>
       </select></div>
     <button class="reset-btn" onclick="resetFilters()">🔄 Reset Filter</button>
   </div>
@@ -171,33 +172,32 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    /* ================= KONFIG ================= */
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
-    const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
+    const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
+    const DEFAULT_CENTER=[-6.1944,106.8229],DEFAULT_ZOOM=13;
 
+    // ✅ URL TILE YANG VALID (semua dari CARTO CDN resmi)
     const TILE_LAYERS={
       'carto-light':{url:'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',dark:false},
       'carto-voyager':{url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',dark:false},
-      'dark-blue':{url:'https://{s}.basemaps.cartocdn.com/dark_blue/{z}/{x}/{y}{r}.png',dark:true},   // ✅ neon biru (sesuai gambar)
-      'carto-dark':{url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',dark:true}
+      'carto-dark':{url:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',dark:true},
+      'carto-dark-nolabels':{url:'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',dark:true}
     };
 
-    /* ================= STATE ================= */
     let map,currentTileLayer,currentTileKey='carto-light',isDark=false,sidebarOpen=true;
     let garduData=[],notesData=[],garduMarkers=[],noteMarkers=[];
     let currentFilter='all',currentSearch='',currentGarduFilter='';
 
-    /* ================= THEME ================= */
+    function setProgress(msg){const el=document.getElementById('progressText');if(el)el.textContent=msg;}
+
     function applyTheme(dark){
       isDark=dark;
       document.body.classList.toggle('dark',dark);
       document.getElementById('themeBtn').textContent=dark?'☀️':'🌙';
-      setTileLayer(dark?'dark-blue':'carto-light');
+      setTileLayer(dark?'carto-dark':'carto-light');
       localStorage.setItem('denah_theme',dark?'dark':'light');
     }
-    function toggleTheme(){ applyTheme(!isDark); }
+    function toggleTheme(){applyTheme(!isDark);}
 
-    /* ================= SIDEBAR COLLAPSE ================= */
     function toggleSidebar(){
       sidebarOpen=!sidebarOpen;
       document.getElementById('sidebar').classList.toggle('collapsed',!sidebarOpen);
@@ -207,38 +207,36 @@
       localStorage.setItem('denah_sidebar',sidebarOpen?'open':'closed');
     }
 
-    /* ================= MAP ================= */
     function setTileLayer(key){
       if(currentTileLayer) map.removeLayer(currentTileLayer);
       const cfg=TILE_LAYERS[key]||TILE_LAYERS['carto-light'];
       currentTileLayer=L.tileLayer(cfg.url,{
-        attribution:'© OpenStreetMap contributors © CARTO',maxZoom:19
+        attribution:'© OpenStreetMap © CARTO',maxZoom:19
       }).addTo(map);
       currentTileKey=key;
-      document.getElementById('tileSelector').value=key;
+      const sel=document.getElementById('tileSelector');
+      if(sel) sel.value=key;
     }
-    function changeTileLayer(key){ setTileLayer(key); }
-
-    function initMap(){
-      map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,zoomControl:false});
-      L.control.zoom({position:'bottomright'}).addTo(map);
-      setTileLayer(isDark?'dark-blue':'carto-light');
-      loadData();
-    }
+    function changeTileLayer(key){setTileLayer(key);}
 
     async function loadData(){
+      setProgress('Menghubungi server data...');
       try{
         const [g,n]=await Promise.all([
           fetch(APPS_SCRIPT_URL+'gardu').catch(()=>null),
           fetch(APPS_SCRIPT_URL+'notes').catch(()=>null)
         ]);
+        setProgress('Memproses data gardu...');
         if(g&&g.ok){const d=await g.json();garduData=Array.isArray(d)?d:(d.data||[]);}
+        setProgress('Memproses data catatan...');
         if(n&&n.ok){const d=await n.json();notesData=Array.isArray(d)?d:(d.data||[]);}
-        if(!garduData.length) garduData=getDefaultGarduData();
-        renderMarkers(); populateGarduFilter();
+        if(!garduData.length){setProgress('Menggunakan data default...');garduData=getDefaultGarduData();}
+        setProgress('Menampilkan marker...');
+        renderMarkers();populateGarduFilter();
         document.getElementById('loading').style.display='none';
       }catch(e){
-        document.getElementById('loading').innerHTML='<div style="color:#e11d48;font-weight:600">⚠️ Gagal memuat data</div><p style="font-size:12px;color:#64748b;margin-top:8px">'+e.message+'</p>';
+        setProgress('⚠️ Gagal: '+e.message);
+        setTimeout(()=>{document.getElementById('loading').innerHTML='<div style="color:#e11d48;font-weight:600">⚠️ Gagal memuat data</div><p style="font-size:12px;color:#64748b;margin-top:8px">'+e.message+'</p><button onclick="location.reload()" style="margin-top:12px;padding:8px 16px;background:#14a2ba;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600">🔄 Coba Lagi</button>';},1500);
       }
     }
 
@@ -247,7 +245,7 @@
         {'kode gardu':'GI-MNT','nama gardu induk':'GI Menteng','latitude':-6.1944,'longitude':106.8229,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Menteng, Gambir','jumlah penyulang':12},
         {'kode gardu':'GI-GMB','nama gardu induk':'GI Gambir Lama','latitude':-6.1754,'longitude':106.8272,'kapasitas (mva)':40,'status':'Aktif','area layanan':'Gambir, Cideng','jumlah penyulang':8},
         {'kode gardu':'GI-GRG','nama gardu induk':'GI Grogol','latitude':-6.1589,'longitude':106.7889,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Grogol, Slipi','jumlah penyulang':10},
-        {'kode gardu':'GI-KBJ','nama gardu induk':'GI Kebon Jeruk','latitude':-6.1951,'longitude':106.7693,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Kebon Jeruk, Meruya','jumlah penyulang':9},
+        {'kode gardu':'GI-KBJ','nama gardu induk':'GI Kebon Jeruk','latitude':-6.1951,'longitude':106.7693,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Kebon Jeruk','jumlah penyulang':9},
         {'kode gardu':'GI-MGR','nama gardu induk':'GI Manggarai','latitude':-6.2219,'longitude':106.8508,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Manggarai, Tebet','jumlah penyulang':11},
         {'kode gardu':'GI-STB','nama gardu induk':'GI Setiabudi','latitude':-6.2242,'longitude':106.8378,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Setiabudi, Kuningan','jumlah penyulang':10},
         {'kode gardu':'GI-DKT','nama gardu induk':'GI Dukuh Atas','latitude':-6.2088,'longitude':106.8317,'kapasitas (mva)':60,'status':'Aktif','area layanan':'Dukuh Atas, Thamrin','jumlah penyulang':8},
@@ -255,10 +253,9 @@
       ];
     }
 
-    /* ================= MARKERS ================= */
     function renderMarkers(){
-      garduMarkers.forEach(m=>map.removeLayer(m)); noteMarkers.forEach(m=>map.removeLayer(m));
-      garduMarkers=[]; noteMarkers=[];
+      garduMarkers.forEach(m=>map.removeLayer(m));noteMarkers.forEach(m=>map.removeLayer(m));
+      garduMarkers=[];noteMarkers=[];
       garduData.forEach(g=>{
         const lat=parseFloat(g['latitude']),lng=parseFloat(g['longitude']);
         if(isNaN(lat)||isNaN(lng))return;
@@ -323,7 +320,6 @@
         +'<div class="popup-row"><span class="popup-label">🕐 Waktu</span><span class="popup-value">'+ts+'</span></div></div>';
     }
 
-    /* ================= FILTER ================= */
     function setFilter(f){currentFilter=f;
       document.querySelectorAll('.status-btn').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));
       renderMarkers();}
@@ -340,11 +336,14 @@
         const o=document.createElement('option');o.value=g;o.textContent=g;sel.appendChild(o);});
     }
 
-    /* ================= INIT ================= */
     window.addEventListener('DOMContentLoaded',()=>{
+      setProgress('Membuka peta...');
+      map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,zoomControl:false});
+      L.control.zoom({position:'bottomright'}).addTo(map);
       applyTheme(localStorage.getItem('denah_theme')==='dark');
-      if(localStorage.getItem('denah_sidebar')==='closed'){toggleSidebar();}
-      initMap();
+      if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
+      setProgress('Memuat data...');
+      loadData();
     });
   </script>
 </body>
