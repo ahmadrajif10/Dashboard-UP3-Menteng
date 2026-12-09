@@ -25,7 +25,7 @@
     #map{height:100vh;width:100%;z-index:1;background:#e5e7eb;transition:background .3s}
     .ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
 
-    /* ===== GAYA PETA (filter hanya pada tile, marker/popup tetap warna asli) ===== */
+    /* ===== GAYA PETA ===== */
     #map.map-style-night{background:#0b1220}
     #map.map-style-neon{background:#06101c}
     #map.map-style-print{background:#101418}
@@ -51,7 +51,7 @@
       text-decoration:none;font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:.2s}
     .back-btn:hover{background:rgba(255,255,255,.32)}
 
-    /* ===== Panel (sidebar + handle = satu kartu membulat) ===== */
+    /* ===== Panel ===== */
     .panel{position:absolute;top:84px;left:0;z-index:1000;display:flex;align-items:center;
       border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
       transition:transform .35s cubic-bezier(.4,0,.2,1)}
@@ -161,7 +161,6 @@
     .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
       background:rgba(2,132,199,.12);color:#0284c7;border:1px solid rgba(2,132,199,.3)}
 
-    /* ===== Mobile ===== */
     @media (max-width:768px){
       .header{padding:10px 14px}
       .header p{display:none}
@@ -206,7 +205,6 @@
           <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
         </div>
       </div>
-      <!-- ✅ BARU: toggle Gardu Distribusi -->
       <div class="filter-group">
         <h3><span data-ico="building" data-size="14"></span>Gardu Distribusi</h3>
         <button id="btnDist" class="status-btn active" onclick="toggleDist()">
@@ -356,7 +354,7 @@
     /* ================= DATA ================= */
     function lower(r){ const o={}; Object.keys(r||{}).forEach(k=>{ o[String(k).toLowerCase().trim()]=r[k]; }); return o; }
 
-    // ✅ Parser angka yang mendukung format Indonesia "106,8390967"
+    // ✅ Parser angka format Indonesia (koma=desimal, titik=ribuan)
     function parseNum(v){
       if(v==null) return null;
       if(typeof v==='number') return isFinite(v)?v:null;
@@ -443,13 +441,37 @@
       } finally { clearTimeout(to); }
     }
 
+    // ✅ BARU: bangun daftar GI dari sheet distribusi (centroid)
+    function buildGIListFromDist(){
+      if(!distData.length) return;
+      if(usedDefaultGardu){ garduData=[]; usedDefaultGardu=false; }
+      const agg=new Map();
+      distData.forEach(d=>{
+        const k=giKey(d.gi); if(!k) return;
+        if(!agg.has(k)) agg.set(k,{gi:d.gi, lat:0, lng:0, n:0});
+        const a=agg.get(k); a.lat+=d.lat; a.lng+=d.lng; a.n++;
+      });
+      const have=new Set();
+      garduData.forEach(g=>{ have.add(giKey(g.nama)); have.add(giKey(g.kode)); });
+      const add=[];
+      agg.forEach((v,k)=>{
+        if(have.has(k)) return;
+        add.push({
+          kode:v.gi, nama:'GI '+v.gi,
+          lat:v.lat/v.n, lng:v.lng/v.n,
+          kapasitas:'', status:'Aktif', area:'', penyulang:'', alamat:''
+        });
+      });
+      garduData=garduData.concat(add);
+    }
+
     async function loadData(){
       setProgress('Menghubungi server data...');
       notesError=false; distError=false;
       const [g,n,d]=await Promise.allSettled([
         fetchJson(APPS_SCRIPT_URL+'gardu'),
         fetchJson(APPS_SCRIPT_URL+'notes'),
-        fetchJson(APPS_SCRIPT_URL+'distribusi')   // ✅ BARU
+        fetchJson(APPS_SCRIPT_URL+'distribusi')
       ]);
 
       setProgress('Memproses data gardu induk...');
@@ -464,7 +486,6 @@
         const dd=Array.isArray(n.value)?n.value:n.value.data;
         notesData=dd.map(normNote).filter(x=>x.id||x.kode||x.text);
       } else { notesData=[]; notesError=true; }
-      notesData.forEach(x=>{ x._gi=matchGI(x); });
 
       setProgress('Memproses data gardu distribusi...');
       if(d.status==='fulfilled'&&(Array.isArray(d.value)||(d.value&&Array.isArray(d.value.data)))){
@@ -472,6 +493,10 @@
         distData=dd.map(normDist).filter(Boolean);
         if(!distData.length) distError=true;
       } else { distData=[]; distError=true; }
+
+      // ✅ Bangun daftar GI dari distribusi SEBELUM mencocokkan catatan
+      buildGIListFromDist();
+      notesData.forEach(x=>{ x._gi=matchGI(x); });
 
       populateGarduFilter();
       renderMarkers();
@@ -497,7 +522,6 @@
     function createGarduIcon(){
       return L.divIcon({className:'',html:'<div class="gi-pin">'+ico('bolt',18)+'</div>',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-17]});
     }
-    // ✅ BARU: ikon gardu distribusi (titik kecil biru langit)
     function createDistIcon(){
       return L.divIcon({className:'',html:'<div class="dist-pin"></div>',iconSize:[16,16],iconAnchor:[8,8],popupAnchor:[0,-8]});
     }
@@ -554,7 +578,10 @@
     function baseNotes(){
       const q=currentSearch.trim().toLowerCase();
       return notesData.filter(n=>{
-        if(currentGarduFilter&&(!n._gi||giKey(n._gi.nama)!==giKey(currentGarduFilter)&&giKey(n._gi.kode)!==giKey(currentGarduFilter))) return false;
+        if(currentGarduFilter){
+          const giMatch=n._gi&&(giKey(n._gi.nama)===giKey(currentGarduFilter)||giKey(n._gi.kode)===giKey(currentGarduFilter));
+          if(!giMatch) return false;
+        }
         if(q){
           const hay=[n.text,n.kode,n.gardu,n.hubung,n.penyulang,n._gi&&n._gi.nama].join(' ').toLowerCase();
           if(!hay.includes(q)) return false;
@@ -587,7 +614,7 @@
         garduLayer.addLayer(m);
       });
 
-      // ✅ BARU: Gardu Distribusi
+      // ✅ Gardu Distribusi
       let distShown=0;
       if(showDist){
         distData.forEach(d=>{
@@ -668,7 +695,6 @@
       document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
       renderMarkers(); fitToData();
     }
-    // ✅ Dropdown GI diisi dari gabungan GI induk + GARDU_INDUK sheet distribusi
     function populateGarduFilter(){
       const sel=document.getElementById('garduFilter');
       sel.innerHTML='<option value="">Semua Gardu Induk</option>';
