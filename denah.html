@@ -207,7 +207,7 @@
       <div class="filter-group">
         <h3><span data-ico="map" data-size="14"></span>Jenis Peta</h3>
         <select id="tileSelector" onchange="changeMapStyle(this.value)">
-          <option value="standard">Peta Standar</option>
+          <option value="google">Peta Google Maps</option>
           <option value="hybrid">Peta Hibrida</option>
           <option value="night">Peta Malam</option>
           <option value="neon">Peta Neon</option>
@@ -237,10 +237,10 @@
     const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
     const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
 
-    // ✅ Peta Satelit DIHAPUS. Hibrida = citra Esri + label (sudah mencakup fungsi satelit).
+    // ✅ "Peta Standar" DIHAPUS. Default baru = Google Maps. Hibrida (Esri) tetap ada.
     const ESRI_ATTR='Citra &copy; Esri, Maxar, Earthstar Geographics';
     const STYLES={
-      standard: {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:'© OpenStreetMap contributors'},
+      google:   {url:'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', subdomains:['0','1','2','3'], attr:'&copy; Google', max:20},
       hybrid:   {url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr:ESRI_ATTR, max:19,
                  overlay:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'},
       night:    {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:'© OpenStreetMap contributors'},
@@ -280,7 +280,7 @@
     function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     /* ================= STATE ================= */
-    let map,currentTileLayer,currentOverlayLayer,currentStyleKey='standard',isDark=false,sidebarOpen=true,tileErrors=0;
+    let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
     let garduData=[],notesData=[],garduLayer,noteLayer,notesError=false,usedDefaultGardu=false;
     let currentFilter='all',currentSearch='',currentGarduFilter='';
     const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
@@ -320,12 +320,16 @@
       c.add('map-style-'+key);
     }
     function setMapStyle(key){
-      if(!STYLES[key]) key='standard';
+      if(!STYLES[key]) key='google';
       if(currentTileLayer){ map.removeLayer(currentTileLayer); currentTileLayer=null; }
       if(currentOverlayLayer){ map.removeLayer(currentOverlayLayer); currentOverlayLayer=null; }
       const cfg=STYLES[key];
       tileErrors=0;
-      currentTileLayer=L.tileLayer(cfg.url,{attribution:cfg.attr,maxZoom:cfg.max||19}).addTo(map);
+      currentTileLayer=L.tileLayer(cfg.url,{
+        attribution:cfg.attr,
+        maxZoom:cfg.max||19,
+        subdomains:cfg.subdomains||'abc'
+      }).addTo(map);
       currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile gagal dimuat. Coba ganti "Jenis Peta" atau muat ulang halaman.',6000); });
       if(cfg.overlay){
         currentOverlayLayer=L.tileLayer(cfg.overlay,{attribution:'',maxZoom:cfg.max||19,opacity:0.92}).addTo(map);
@@ -566,12 +570,12 @@
     window.addEventListener('DOMContentLoaded',()=>{
       hydrateIcons();
       setProgress('Membuka peta...');
-      map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,zoomControl:false});
+      map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
       L.control.zoom({position:'topright'}).addTo(map);
       garduLayer=L.layerGroup().addTo(map);
       noteLayer=L.layerGroup().addTo(map);
       const saved=localStorage.getItem('denah_style');
-      setMapStyle(STYLES[saved]?saved:'standard');
+      setMapStyle(STYLES[saved]?saved:'google');
       applyTheme(localStorage.getItem('denah_theme')==='dark');
       refreshHandleIcon();
       if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
