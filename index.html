@@ -203,21 +203,23 @@
             <div id="sldContent" class="hidden"></div>
           </div>
           <div id="modeHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-[#14a2ba] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-white animate-pulse"></span><span id="modeHintText"></span></div>
-          <div id="kodeNavBar" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-slate-900/90 text-white rounded-full shadow-lg flex items-center gap-1 px-2 py-1.5">
-            <button type="button" onclick="navSameKode(-1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center transition" title="Sebelumnya">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          <div id="kodeNavBar" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-10 bg-slate-900/85 text-white rounded-full shadow-md flex items-center gap-0.5 px-1.5 py-0.5">
+            <button type="button" onclick="navSameKode(-1)" class="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center transition shrink-0" title="Sebelumnya">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
             </button>
-            <div class="px-2 text-center min-w-[140px]">
-              <div class="text-[10px] text-white/70 font-medium leading-tight">Kode <span id="kodeNavCode" class="text-[#14a2ba] font-bold"></span></div>
-              <div class="text-xs font-semibold" id="kodeNavInfo">1 / 1</div>
+            <div class="px-1.5 text-center leading-none whitespace-nowrap">
+              <span class="text-[10px] text-white/70 font-medium">Kode </span><span id="kodeNavCode" class="text-[10px] text-[#14a2ba] font-bold"></span>
+              <span class="text-[10px] text-white/50 mx-1">·</span>
+              <span class="text-[10px] font-semibold" id="kodeNavInfo">1 / 1</span>
             </div>
-            <button type="button" onclick="navSameKode(1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center transition" title="Berikutnya">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            <button type="button" onclick="navSameKode(1)" class="w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center transition shrink-0" title="Berikutnya">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             </button>
-            <button type="button" onclick="hideKodeNav()" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center ml-1 transition" title="Tutup">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            <button type="button" onclick="hideKodeNav()" class="w-5 h-5 rounded-full hover:bg-white/15 flex items-center justify-center ml-0.5 transition shrink-0" title="Tutup">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
           </div>
+
           <div class="absolute bottom-8 right-3 z-10 flex flex-col gap-1.5">
             <button onclick="zoomSLD(1.3)" class="w-9 h-9 bg-white/95 hover:bg-white text-slate-700 rounded-lg shadow-lg flex items-center justify-center transition" title="Perbesar">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
@@ -910,7 +912,8 @@
       return apiNotes({action:'deleteNote', id});
     }
 
-    let kodeNavList = [], kodeNavIdx = 0, kodeNavCode = '';
+    let kodeNavList = [], kodeNavIdx = 0, kodeNavCode = ''; // item: { el, label } dari SVG
+
 
     function labelHasKode(label, kode){
       if(!label || !kode) return false;
@@ -919,14 +922,13 @@
       if(!K) return false;
       if(L.toLowerCase() === K.toLowerCase()) return true;
       if(norm(L) === norm(K)) return true;
+      // Batas token ketat: setelah kode tidak boleh huruf/angka
+      // → "S44" TIDAK cocok dengan "S44N"
       const esc = K.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const reToken = new RegExp('(?:^|[^A-Za-z0-9])' + esc + '(?:[^A-Za-z0-9]|$)', 'i');
+      const reToken = new RegExp('(?:^|[^A-Za-z0-9])' + esc + '(?![A-Za-z0-9])', 'i');
       if(reToken.test(L)) return true;
       const compact = L.replace(/\s+/g, '');
-      const reCompact = new RegExp('(?:^|[^A-Za-z0-9])' + esc + '(?![0-9])', 'i');
-      if(reCompact.test(compact)) return true;
-      const reStart = new RegExp('^' + esc + '(?![0-9])', 'i');
-      if(reStart.test(compact)) return true;
+      if(reToken.test(compact)) return true;
       return false;
     }
     function scoreKodeMatch(label, kode){
@@ -934,9 +936,20 @@
       const K = norm(kode), L = norm(label);
       if(L === K) return 100;
       if(String(label).trim().toLowerCase() === String(kode).trim().toLowerCase()) return 100;
-      if(L.startsWith(K) && (L.length === K.length || !/[0-9]/.test(L[K.length]||''))) return 80;
+      // prefix hanya jika karakter berikutnya bukan alfanumerik (bukan S44→S44N)
+      if(L.startsWith(K) && (L.length === K.length || !/[a-z0-9]/.test(L[K.length] || ''))) return 80;
       return 60;
     }
+    /** Warna pulse: status catatan jika ada, else aksen PLN */
+    function colorForKode(kode){
+      const list = notesWithSameKode(kode);
+      if(list.length){
+        const st = list[0].status || 'open';
+        return STATUS_COLOR[st] || '#14a2ba';
+      }
+      return '#14a2ba';
+    }
+
     function resolveKodePosition(kode){
       const svg = getSvg(); if(!svg || !kode) return null;
       const q = String(kode).trim();
@@ -1003,16 +1016,49 @@
       return getAllNotes().filter(n => (n.kode||'').trim().toUpperCase() === k);
     }
 
+    /** Semua lokasi teks di SVG yang cocok dengan kode (bukan jumlah catatan). */
+    function svgMatchesForKode(kode){
+      const svg = getSvg(); if(!svg || !kode) return [];
+      const found = findLabelElements(svg, String(kode).trim());
+      // hanya skor tinggi / label norm identik — hindari S44 mencocokkan S44N
+      const tight = found.filter(m => {
+        const sc = scoreKodeMatch(m.label, kode);
+        return sc >= 100 || norm(m.label) === norm(kode);
+      });
+      if(tight.length) return tight.map(m => ({ el: m.el, label: m.label }));
+      // fallback: skor >= 80 dengan batas token (sudah dikunci di scoreKodeMatch)
+      return found.filter(m => scoreKodeMatch(m.label, kode) >= 80)
+        .map(m => ({ el: m.el, label: m.label }));
+    }
+
+
+    function showSvgLabelNav(matches, focusEl, codeLabel){
+      if(!matches || !matches.length){ hideKodeNav(); return; }
+      kodeNavList = matches;
+      kodeNavCode = (codeLabel || matches[0].label || '').trim();
+      kodeNavIdx = Math.max(0, matches.findIndex(m => m.el === focusEl));
+      if(kodeNavIdx < 0) kodeNavIdx = 0;
+      const bar = document.getElementById('kodeNavBar');
+      if(bar) bar.classList.remove('hidden');
+      updateKodeNavUI();
+    }
+
     function locateNoteByKode(n){
       if(!n) return;
       const kode = (n.kode || '').trim();
       if(!kode){ toast('Catatan ini belum punya Kode Gardu — isi dulu agar bisa dilacak di SVG'); return; }
       if(!panZoom || !getSvg()){ toast('Diagram belum siap'); return; }
       try {
-        const pos = resolveKodePosition(kode);
-        if(pos && pos.el){
+        const matches = svgMatchesForKode(kode);
+        if(matches.length){
           const col = STATUS_COLOR[n.status] || '#ef4444';
-          locateEl(pos.el, true, col);
+          // pilih indeks: tetap di posisi nav saat ini jika kode sama, else 0
+          let idx = 0;
+          if(norm(kodeNavCode) === norm(kode) && kodeNavList.length === matches.length){
+            idx = Math.min(kodeNavIdx, matches.length - 1);
+          }
+          showSvgLabelNav(matches, matches[idx].el, kode);
+          locateEl(matches[idx].el, true, col);
           return;
         }
         toast('Kode "'+kode+'" tidak ditemukan sebagai teks di SVG.');
@@ -1023,9 +1069,18 @@
     }
 
     function showKodeNav(kode, focusId){
-      const list = notesWithSameKode(kode);
+      const k = (kode||'').trim();
+      if(!k){ hideKodeNav(); return; }
+      const matches = svgMatchesForKode(k);
+      if(matches.length){
+        showSvgLabelNav(matches, matches[0].el, k);
+        return;
+      }
+      // fallback: hanya catatan (tanpa elemen SVG)
+      const list = notesWithSameKode(k);
       if(!list.length){ hideKodeNav(); return; }
-      kodeNavList = list; kodeNavCode = (kode||'').trim();
+      kodeNavList = list.map(n => ({ el: null, label: n.kode || k, note: n }));
+      kodeNavCode = k;
       kodeNavIdx = Math.max(0, list.findIndex(n => n.id === focusId));
       if(kodeNavIdx < 0) kodeNavIdx = 0;
       const bar = document.getElementById('kodeNavBar');
@@ -1047,10 +1102,16 @@
       if(!kodeNavList.length) return;
       kodeNavIdx = (kodeNavIdx + dir + kodeNavList.length) % kodeNavList.length;
       updateKodeNavUI();
-      const n = kodeNavList[kodeNavIdx];
-      locateNoteByKode(n);
-      toast((n.text||n.id).slice(0,48));
+      const item = kodeNavList[kodeNavIdx];
+      if(item && item.el){
+        locateEl(item.el, true, colorForKode(kodeNavCode));
+        toast('Lokasi '+(kodeNavIdx+1)+' / '+kodeNavList.length+' · '+kodeNavCode);
+      } else if(item && item.note){
+        locateNoteByKode(item.note);
+      }
     }
+
+
     function openNoteCtx(x,y,n){
       openCtx(x,y,[
         { label:'Update status/note', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>', onClick:()=>openNoteEdit(n.x,n.y,'note',n.id) },
@@ -1282,7 +1343,8 @@
     /* ================= SEARCH: CARI DI SVG (TREEWALKER) ================= */
     function buildSldIndex(svg){
       const idx=[];
-      const seen=new Set();
+      // dedup PER ELEMEN (bukan per label) → dua <text> berbeda berlabel "S44" keduanya tersimpan
+      const pushedByEl=new Map();
       const push=(el,label,type)=>{
         if(!el||!label) return;
         const t=String(label).replace(/\s+/g,' ').trim();
@@ -1290,7 +1352,10 @@
         const n=norm(t);
         if(!n) return;
         const key=type+'|'+n;
-        if(seen.has(key)) return; seen.add(key);
+        let s=pushedByEl.get(el);
+        if(!s){ s=new Set(); pushedByEl.set(el,s); }
+        if(s.has(key)) return;
+        s.add(key);
         idx.push({el,label:t,type,n});
       };
       const SKIP_TAGS=new Set(['desc','title','defs','style','metadata','clippath','mask','pattern','symbol','marker']);
@@ -1348,6 +1413,77 @@
       return inter >= 2 && inter / union >= 0.6;
     }
 
+    /** Jarak pusat bbox dua elemen (user units). null jika gagal. */
+    function elCenterDist(){ return null; } /* unused */
+
+    /** Cari SEMUA kemunculan teks di SVG (khusus kode gardu) — tanpa gabung by label. */
+    function findAllKodeOccurrences(svg, kode){
+      const K = String(kode||'').trim();
+      if(!K) return [];
+      const SKIP = new Set(['desc','title','defs','style','metadata','clippath','mask','pattern','symbol','marker']);
+      const hits = [];
+      const seenEl = new Set();
+
+      const consider = (el, label) => {
+        if(!el || !label) return;
+        const t = String(label).replace(/\s+/g,' ').trim();
+        if(!t) return;
+        const sc = scoreKodeMatch(t, K);
+        if(!sc) return;
+        // prefer elemen paling dalam (tspan) daripada parent text yang sama
+        if(seenEl.has(el)) return;
+        // skip jika sudah ada ancestor/descendant yang sama isinya di hits
+        for(const h of hits){
+          if(h.el === el) return;
+          if(h.el.contains && h.el.contains(el) && norm(h.label) === norm(t)) return;
+          if(el.contains && el.contains(h.el) && norm(h.label) === norm(t)){
+            // ganti parent dengan child yang lebih spesifik
+            h.el = el; h.label = t; h.score = Math.max(h.score, sc);
+            return;
+          }
+        }
+        seenEl.add(el);
+        hits.push({ el, label: t, type: 'text', score: sc });
+      };
+
+      // 1) scan langsung semua text / tspan
+      svg.querySelectorAll('text, tspan').forEach(el => {
+        let p = el, skip = false;
+        while(p && p !== svg){
+          if(SKIP.has(String(p.tagName||'').toLowerCase())){ skip = true; break; }
+          p = p.parentElement;
+        }
+        if(skip) return;
+        if(el.closest && el.closest('.sld-pin,.sld-pulse')) return;
+        // teks sendiri (bukan gabungan anak)
+        let own = '';
+        for(const node of el.childNodes){
+          if(node.nodeType === 3) own += node.nodeValue || '';
+        }
+        own = own.replace(/\s+/g,' ').trim();
+        if(own) consider(el, own);
+        // juga cek textContent penuh bila elemen leaf
+        if(!el.querySelector('tspan, text')){
+          const full = (el.textContent||'').replace(/\s+/g,' ').trim();
+          if(full && full !== own) consider(el, full);
+        }
+      });
+
+      // 2) cadangan dari indeks (attr/title)
+      if(!sldIndex) sldIndex = buildSldIndex(svg);
+      sldIndex.forEach(it => {
+        if(it.type === 'text') return; // sudah di-scan di atas
+        const sc = scoreKodeMatch(it.label, K);
+        if(!sc) return;
+        if(seenEl.has(it.el)) return;
+        seenEl.add(it.el);
+        hits.push({ el: it.el, label: it.label, type: it.type, score: sc });
+      });
+
+      hits.sort((a,b) => b.score - a.score || a.label.length - b.label.length);
+      return hits.slice(0, 50);
+    }
+
     function findLabelElements(svg, query){
       const q=(query||'').toLowerCase().trim();
       const nq=norm(q);
@@ -1379,9 +1515,20 @@
       });
       const tp={text:0,title:1,attr:2};
       results.sort((a,b)=> b.score-a.score || (tp[a.type]-tp[b.type]) || a.label.length-b.label.length);
+      // dedup HANYA untuk representasi visual yang sama:
+      //    - elemen identik, ATAU
+      //    - tspan di dalam <text>-nya (satu gardu), ATAU
+      //    - pasangan text + title/attr.
+      //    Dua <text> BERBEDA dengan label sama (dua gardu "S44") TIDAK digabung.
+      const sameVisual=(a,b)=>{
+        if(a.el===b.el) return true;
+        if(a.el.contains && (a.el.contains(b.el)||b.el.contains(a.el))) return true;
+        if(a.type!=='text'||b.type!=='text') return true;
+        return false;
+      };
       const deduped = [];
       results.forEach(r => {
-        const dup = deduped.find(d => labelsSameGardu(d.label, r.label));
+        const dup = deduped.find(d => labelsSameGardu(d.label, r.label) && sameVisual(d, r));
         if(dup){
           if((tp[r.type] < tp[dup.type]) || (r.score > dup.score && tp[r.type] <= tp[dup.type])){
             Object.assign(dup, r);
@@ -1392,6 +1539,9 @@
       });
       return deduped.slice(0,30);
     }
+
+
+
 
     function searchSLD(){ clearTimeout(sldSearchT); sldSearchT=setTimeout(doSearchSLD,180); }
     function doSearchSLD(){
@@ -1409,16 +1559,36 @@
         return;
       }
       box.insertAdjacentHTML('beforeend','<p class="text-[10px] text-slate-400 px-1">'+found.length+' hasil</p>');
+      // nomor urut per label sama (S44 #1, S44 #2, ...)
+      const labelCount = {};
+      found.forEach(f => {
+        const k = norm(f.label);
+        labelCount[k] = (labelCount[k] || 0) + 1;
+      });
+      const labelSeen = {};
       found.forEach(f=>{
+        const k = norm(f.label);
+        labelSeen[k] = (labelSeen[k] || 0) + 1;
+        const multi = labelCount[k] > 1;
+        const disp = multi ? (f.label + '  ·  #' + labelSeen[k]) : f.label;
         const el=document.createElement('button');
         el.className='w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-[#14a2ba]/10 text-slate-700 truncate border border-transparent hover:border-[#14a2ba]/30 transition flex items-center gap-2';
         const badge={text:'T',title:'i',attr:'#',layer:'L'}[f.type]||'?';
         el.innerHTML=`<span class="w-4 h-4 rounded bg-[#14a2ba]/10 text-[#14a2ba] font-bold text-[10px] inline-flex items-center justify-center shrink-0">${badge}</span><span class="truncate"></span>`;
-        el.lastChild.textContent=f.label;
-        el.onclick=()=>locateEl(f.el);
+        el.lastChild.textContent=disp;
+        el.title = multi ? ('Lokasi ke-'+labelSeen[k]+' dari '+labelCount[k]) : f.label;
+        el.onclick=()=>{
+          // navigasi elips = semua hasil berlabel sama di SVG
+          const same = found.filter(x => norm(x.label) === k);
+          showSvgLabelNav(same.map(x => ({ el: x.el, label: x.label })), f.el, f.label);
+          locateEl(f.el, true, colorForKode(f.label));
+        };
+
         box.appendChild(el);
       });
     }
+
+
 
     async function jumpToSLD(loc){
       openSLDModal();
