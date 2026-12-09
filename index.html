@@ -79,8 +79,17 @@
       <a href="#overview" onclick="setActiveMenu(this)" class="nav-link active flex items-center gap-3 px-4 py-3 rounded-xl bg-white/20 text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard Utama</a>
       <a href="#analytics" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Visualisasi & Analitik</a>
       <a href="#data-table" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>Data Detail Gangguan</a>
-      <a href="#sld" onclick="openSLDModal()" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>Single Line Diagram</a>
-      <!-- ✅ BARU: Menu Peta Jaringan -->
+      <!-- Ikon Single Line Diagram (Skema Jaringan / Busbar & Cabang) -->
+      <a href="#sld" onclick="openSLDModal()" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4M4 7h16M7 7v4m10-4v4"/>
+          <rect x="4.5" y="11" width="5" height="4" rx="1"/>
+          <rect x="14.5" y="11" width="5" height="4" rx="1"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 15v6m10-6v6"/>
+        </svg>
+        Single Line Diagram
+      </a>
+      <!-- Menu Peta Jaringan -->
       <a href="denah.html" target="_blank" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
@@ -129,7 +138,10 @@
         <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Event JTM</label><select id="fJTM" onchange="applyFilters()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition"><option value="">Semua</option></select></div>
         <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Cari Cepat</label><div class="relative"><input type="text" id="fCari" onkeyup="applyFilters()" placeholder="Kode / Lokasi..." class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-pln-500/30 focus:border-pln-500 focus:bg-white transition"><svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></div></div>
       </div>
-      <p class="text-[11px] text-slate-400 mt-3">💡 <b>Tips:</b> Klik kanan pada kolom <b>Lokasi Gangguan</b> di tabel untuk membuka diagram SLD-nya.</p>
+      <p class="text-[11px] text-slate-400 mt-3 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+        <span><b>Tips:</b> Klik kanan pada kolom <b>Lokasi Gangguan</b> di tabel untuk membuka diagram SLD-nya.</span>
+      </p>
     </section>
 
     <!-- Table -->
@@ -155,16 +167,23 @@
     <div class="relative h-full flex flex-col">
       <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shadow-sm flex-wrap">
         <div class="flex items-center gap-3">
-          <div class="p-2 bg-[#14a2ba]/10 text-[#14a2ba] rounded-lg"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg></div>
+          <!-- Ikon Single Line Diagram pada Modal Header -->
+          <div class="p-2 bg-[#14a2ba]/10 text-[#14a2ba] rounded-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4M4 7h16M7 7v4m10-4v4"/>
+              <rect x="4.5" y="11" width="5" height="4" rx="1"/>
+              <rect x="14.5" y="11" width="5" height="4" rx="1"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 15v6m10-6v6"/>
+            </svg>
+          </div>
           <div><h3 class="font-bold text-slate-900 leading-tight">Single Line Diagram UP2D Menteng</h3><p class="text-xs text-slate-500" id="sldSubtitle">Diagram interaktif</p></div>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-[10px] font-bold text-slate-500 mr-0.5 hidden sm:inline">FILTER PIN:</span>
-          <button id="pfAll" onclick="setPinFilter('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-[#14a2ba] text-white border-[#14a2ba]">Semua</button>
-          <button id="pfOpen" onclick="setPinFilter('open')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50">🔴 Baru</button>
-          <button id="pfProgress" onclick="setPinFilter('progress')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50">🟡 Proses</button>
-          <button id="pfDone" onclick="setPinFilter('done')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50">🟢 Selesai</button>
-          <button id="btnHidePins" onclick="togglePinsHidden()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50" title="Sembunyikan semua pin di diagram">👁 Sembunyikan Pin</button>
+          <button id="pfAll" onclick="setPinFilter('all')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-[#14a2ba] text-white border-[#14a2ba]">Semua</button>
+          <button id="pfOpen" onclick="setPinFilter('open')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50"><span class="w-2 h-2 rounded-full bg-rose-600"></span>Baru</button>
+          <button id="pfProgress" onclick="setPinFilter('progress')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Proses</button>
+          <button id="pfDone" onclick="setPinFilter('done')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Selesai</button>
           <button id="btnModeNote" onclick="toggleMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition" title="Tambah note"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Note</button>
           <button onclick="closeSLDModal()" class="p-2 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
         </div>
@@ -172,24 +191,42 @@
       <div class="flex-1 flex flex-col lg:flex-row min-h-0 bg-slate-100">
         <div class="flex-1 relative min-h-[300px]">
           <div id="sldCanvas" class="absolute left-0 right-0 top-0" style="bottom:22px">
-            <div id="sldPlaceholder" class="h-full flex flex-col items-center justify-center text-slate-400 p-6"><svg class="w-20 h-20 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg><p class="font-medium text-slate-600">Memuat diagram…</p><p class="text-xs mt-1">Scroll / 2 jari = geser • Ctrl+Scroll = zoom • Drag = geser</p></div>
+            <div id="sldPlaceholder" class="h-full flex flex-col items-center justify-center text-slate-400 p-6">
+              <svg class="w-20 h-20 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4M4 7h16M7 7v4m10-4v4"/>
+                <rect x="4.5" y="11" width="5" height="4" rx="1"/>
+                <rect x="14.5" y="11" width="5" height="4" rx="1"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 15v6m10-6v6"/>
+              </svg>
+              <p class="font-medium text-slate-600">Memuat diagram…</p><p class="text-xs mt-1">Scroll / 2 jari = geser • Ctrl+Scroll = zoom • Drag = geser</p>
+            </div>
             <div id="sldContent" class="hidden"></div>
           </div>
           <div id="modeHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-[#14a2ba] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-white animate-pulse"></span><span id="modeHintText"></span></div>
           <div id="kodeNavBar" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-slate-900/90 text-white rounded-full shadow-lg flex items-center gap-1 px-2 py-1.5">
-            <button type="button" onclick="navSameKode(-1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-sm font-bold" title="Sebelumnya">◀</button>
+            <button type="button" onclick="navSameKode(-1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center transition" title="Sebelumnya">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
             <div class="px-2 text-center min-w-[140px]">
               <div class="text-[10px] text-white/70 font-medium leading-tight">Kode <span id="kodeNavCode" class="text-[#14a2ba] font-bold"></span></div>
               <div class="text-xs font-semibold" id="kodeNavInfo">1 / 1</div>
             </div>
-            <button type="button" onclick="navSameKode(1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center text-sm font-bold" title="Berikutnya">▶</button>
-            <button type="button" onclick="hideKodeNav()" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center text-xs ml-1" title="Tutup">✕</button>
+            <button type="button" onclick="navSameKode(1)" class="w-8 h-8 rounded-full hover:bg-white/15 flex items-center justify-center transition" title="Berikutnya">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <button type="button" onclick="hideKodeNav()" class="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center ml-1 transition" title="Tutup">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
           </div>
           <div class="absolute bottom-8 right-3 z-10 flex flex-col gap-1.5">
-            <button onclick="zoomSLD(1.3)" class="w-9 h-9 bg-white/90 hover:bg-white text-slate-700 rounded-lg shadow-lg text-lg font-bold leading-none" title="Perbesar">＋</button>
-            <button onclick="fitSLD()" class="px-2.5 py-2 bg-white/90 hover:bg-white text-slate-700 rounded-lg shadow-lg text-[11px] font-bold tracking-wide" title="Fit tinggi">FIT</button>
-            <button onclick="zoomSLD(0.75)" class="w-9 h-9 bg-white/90 hover:bg-white text-slate-700 rounded-lg shadow-lg text-lg font-bold leading-none" title="Perkecil">－</button>
-            <button id="btnWheel" onclick="toggleWheelMode()" class="px-2 py-2 bg-white/90 hover:bg-white text-slate-700 rounded-lg shadow-lg text-[10px] font-bold tracking-wide" title="Ubah fungsi scroll mouse">SCROLL: GESER</button>
+            <button onclick="zoomSLD(1.3)" class="w-9 h-9 bg-white/95 hover:bg-white text-slate-700 rounded-lg shadow-lg flex items-center justify-center transition" title="Perbesar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            </button>
+            <button onclick="fitSLD()" class="px-2.5 py-2 bg-white/95 hover:bg-white text-slate-700 rounded-lg shadow-lg text-[11px] font-bold tracking-wide transition" title="Fit tinggi">FIT</button>
+            <button onclick="zoomSLD(0.75)" class="w-9 h-9 bg-white/95 hover:bg-white text-slate-700 rounded-lg shadow-lg flex items-center justify-center transition" title="Perkecil">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+            </button>
+            <button id="btnWheel" onclick="toggleWheelMode()" class="px-2 py-2 bg-white/95 hover:bg-white text-slate-700 rounded-lg shadow-lg text-[10px] font-bold tracking-wide transition" title="Ubah fungsi scroll mouse">SCROLL: GESER</button>
           </div>
           <div class="absolute bottom-0 left-0 right-0 z-10 px-2 flex items-center" style="height:22px">
             <input id="sldHRange" type="range" min="0" max="10000" step="1" value="0" class="w-full h-1.5 cursor-pointer" style="accent-color:#14a2ba" oninput="hDragging=true;setHScroll(this.value/10000)" onchange="hDragging=false" onpointerup="hDragging=false" title="Geser diagram kiri-kanan">
@@ -197,7 +234,10 @@
         </div>
         <aside class="w-full lg:w-80 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col min-h-0">
           <div class="p-4 border-b border-slate-100 shrink-0">
-            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">🔎 Cari di Diagram (SVG)</label>
+            <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+              <svg class="w-3.5 h-3.5 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <span>Cari di Diagram (SVG)</span>
+            </label>
             <div class="relative">
               <input type="text" id="sldSearch" oninput="searchSLD()" placeholder="Gardu, penyulang, kode..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]">
               <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -206,16 +246,25 @@
           </div>
           <div class="p-4 flex-1 min-h-0 flex flex-col max-h-96 lg:max-h-none">
             <button id="btnLihatCatatan" onclick="toggleNotesPanel()" class="w-full shrink-0 inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-[#14a2ba] hover:bg-[#0f869b] text-white text-sm font-semibold transition shadow-sm">
-              <span class="inline-flex items-center gap-2">📋 <span id="lihatCatatanLabel">Lihat Catatan</span></span>
+              <span class="inline-flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                <span id="lihatCatatanLabel">Lihat Catatan</span>
+              </span>
               <span id="noteCount" class="text-[11px] font-bold bg-white/25 px-2 py-0.5 rounded-full">0</span>
             </button>
             <p id="notesHint" class="text-[11px] text-slate-400 mt-3 leading-relaxed">Klik <b>Lihat Catatan</b> untuk memuat semua catatan dari spreadsheet. Klik salah satu catatan untuk menuju lokasinya di diagram (Pulsing Marker, tanpa zoom).</p>
             <div id="notesPanel" class="hidden flex-1 min-h-0 flex flex-col mt-3">
               <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
                 <p id="notesStatus" class="text-[10px] text-slate-500 leading-snug">—</p>
-                <button onclick="pullNotesFromCloud(true)" class="shrink-0 px-2 py-1 text-[10px] font-bold text-[#14a2ba] border border-[#14a2ba]/40 rounded-lg hover:bg-[#14a2ba]/10" title="Muat ulang dari spreadsheet">↻ Muat ulang</button>
+                <button onclick="pullNotesFromCloud(true)" class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-[#14a2ba] border border-[#14a2ba]/40 rounded-lg hover:bg-[#14a2ba]/10 transition" title="Muat ulang dari spreadsheet">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                  <span>Muat ulang</span>
+                </button>
               </div>
-              <label class="block text-[11px] font-semibold text-slate-500 mb-1 shrink-0">📝 Cari di Catatan</label>
+              <label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mb-1 shrink-0">
+                <svg class="w-3.5 h-3.5 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <span>Cari di Catatan</span>
+              </label>
               <div class="relative mb-2 shrink-0">
                 <input type="text" id="noteSearch" oninput="renderNoteList()" placeholder="Teks, gardu, penyulang, kode, status..." class="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]">
                 <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -223,7 +272,10 @@
               <div id="noteList" class="space-y-2 flex-1 min-h-0 overflow-y-auto"><p class="text-xs text-slate-400 italic">Belum ada catatan.</p></div>
               <div class="shrink-0 pt-2.5 mt-2 border-t border-slate-100">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-semibold text-slate-500">📤 Export Catatan</span>
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>Export Catatan</span>
+                  </span>
                   <div class="flex gap-1.5">
                     <button onclick="exportNotesCSV()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition" title="Unduh semua catatan sebagai CSV (Excel/Sheets)">CSV</button>
                     <button onclick="exportNotesJSON()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#14a2ba] border border-[#14a2ba]/50 hover:bg-[#14a2ba]/10 transition" title="Unduh semua catatan sebagai JSON (backup)">JSON</button>
@@ -246,7 +298,10 @@
           <h3 class="font-bold text-slate-900 text-lg mb-0.5" id="noteEditTitle">Update Catatan</h3>
           <p class="text-xs text-slate-500" id="noteEditGardu"></p>
         </div>
-        <span class="shrink-0 mt-1 text-[10px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 whitespace-nowrap">✥ Tarik untuk pindah</span>
+        <span class="shrink-0 mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1 whitespace-nowrap">
+          <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16"/></svg>
+          Tarik untuk pindah
+        </span>
       </div>
       <div class="px-6 pb-6 pt-2">
         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Isi Catatan</label>
@@ -261,7 +316,7 @@
         </div>
         <p class="text-[11px] text-slate-400 -mt-2 mb-3 leading-relaxed">Marker diposisikan dari teks <b>Kode Gardu</b> yang ditemukan di SVG (bukan koordinat tetap). Isi Kode Gardu agar pin selalu muncul di lokasi yang benar setelah SVG di-update.</p>
         <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Status</label>
-        <select id="noteEditStatus" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-5"><option value="open">🔴 Gangguan / Baru</option><option value="progress">🟡 Dalam Pengerjaan</option><option value="done">🟢 Selesai / Normal</option></select>
+        <select id="noteEditStatus" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-5"><option value="open">Gangguan / Baru</option><option value="progress">Dalam Pengerjaan</option><option value="done">Selesai / Normal</option></select>
         <div class="flex justify-end gap-2"><button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button><button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button></div>
       </div>
     </div>
@@ -285,14 +340,14 @@
     const STATUS_LABEL = { open:'Gangguan / Baru', progress:'Dalam Pengerjaan', done:'Selesai / Normal' };
     const STOP_WORDS = new Set(['gi','p','s','upb','it','um','up','gardu','induk','of','no','dan','di','ke','kec','jln','jl']);
 
-    const chipOn='px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-[#14a2ba] text-white border-[#14a2ba]';
-    const chipOff='px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50';
+    const chipOn='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-[#14a2ba] text-white border-[#14a2ba]';
+    const chipOff='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border bg-white text-slate-600 border-slate-300 hover:bg-slate-50';
 
     let all=[], view=[], freq={}, last=null, visibleLimit=10;
     let charts={lokasi:null,penyebab:null,gi:null}, refreshTimer=null;
     let panZoom=null, sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
     let svgLoaded=false, svgPromise=null;
-    let pinStatusFilter='all', pinsHidden=false;
+    let pinStatusFilter='all', pinsHidden=true;
     let sldPinR=9, sldIndex=null, wheelMode='pan', hDragging=false, sldSearchT=null, pulseT=null, notesOpen=false, pullBusy=false, RZ_TOTAL=null, clampOn=false, scaleK=null, offX=0, offY=0, sldBounds=null;
 
     let notes = {};
@@ -325,7 +380,7 @@
     async function pullNotesFromCloud(manual){
       if(pullBusy) return; pullBusy=true;
       const st=document.getElementById('notesStatus');
-      if(st) st.textContent='⏳ Memuat catatan dari spreadsheet…';
+      if(st) st.textContent='Memuat catatan dari spreadsheet…';
       try{
         const r = await fetch(NOTES_GET_URL + '&_=' + Date.now());
         const rows = await r.json();
@@ -420,7 +475,7 @@
         let bf='bg-emerald-50 text-emerald-700 border-emerald-200'; if(f_>5) bf='bg-rose-50 text-rose-700 border-rose-200'; else if(f_>=3) bf='bg-amber-50 text-amber-700 border-amber-200';
         const jtm=i['EVENT JTM']||'-', bj=jtm.toUpperCase().includes('ZONA 1')?'bg-sky-50 text-sky-700 border-sky-200':'bg-purple-50 text-purple-700 border-purple-200';
         const waktu=i['DATE']||i['FTR (FIRST TIME RECOVERY) /PENYALAAN GARDU PERTAMA']||'-';
-        h+=`<tr class="hover:bg-pln-50/50 transition-colors"><td class="py-3 px-4 font-semibold text-slate-900 cursor-pointer" data-lokasi="${loc.replace(/"/g,'&quot;')}" data-gardu="${(i['GARDU INDUK']||'').replace(/"/g,'&quot;')}">${loc} <span class="text-[#14a2ba] text-xs">🖱️</span></td><td class="py-3 px-4">${i['GARDU INDUK']||'-'}</td><td class="py-3 px-4 font-medium text-slate-600">${i['PENYULANG']||'-'}</td><td class="py-3 px-4">${i['PENYEBAB']||'-'}</td><td class="py-3 px-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bj}">${jtm}</span></td><td class="py-3 px-4 font-mono text-xs text-slate-500">${i['KODE EVENT']||'-'}</td><td class="py-3 px-4 text-right font-medium">${i['PADAM']||'-'}</td><td class="py-3 px-4 text-right font-semibold text-slate-800">${num(i['ENS (kWH)']).toLocaleString('id-ID')}</td><td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">${waktu}</td><td class="py-3 px-4 text-center"><span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${bf}">${f_}x</span></td></tr>`;
+        h+=`<tr class="hover:bg-pln-50/50 transition-colors"><td class="py-3 px-4 font-semibold text-slate-900 cursor-pointer" data-lokasi="${loc.replace(/"/g,'&quot;')}" data-gardu="${(i['GARDU INDUK']||'').replace(/"/g,'&quot;')}">${loc} <svg class="w-3.5 h-3.5 inline-block text-[#14a2ba] ml-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg></td><td class="py-3 px-4">${i['GARDU INDUK']||'-'}</td><td class="py-3 px-4 font-medium text-slate-600">${i['PENYULANG']||'-'}</td><td class="py-3 px-4">${i['PENYEBAB']||'-'}</td><td class="py-3 px-4"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bj}">${jtm}</span></td><td class="py-3 px-4 font-mono text-xs text-slate-500">${i['KODE EVENT']||'-'}</td><td class="py-3 px-4 text-right font-medium">${i['PADAM']||'-'}</td><td class="py-3 px-4 text-right font-semibold text-slate-800">${num(i['ENS (kWH)']).toLocaleString('id-ID')}</td><td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">${waktu}</td><td class="py-3 px-4 text-center"><span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${bf}">${f_}x</span></td></tr>`;
       });
       t.innerHTML=h+'</tbody></table>';
     }
@@ -935,42 +990,11 @@
     }
 
     function drawMarkers(){
-      const svg=getSvg(); if(!svg||!panZoom) return;
-      svg.querySelectorAll('.sld-pin').forEach(el=>el.remove());
-      if(pinsHidden) return;
-      const vp=getVP(svg), R=sldPinR;
-      const all = getAllNotes();
-      const sb = sldBounds || {x:0, y:0, w:1e9, h:1e9};
-      const inBounds=(x,y)=> x>=sb.x-R*3 && x<=sb.x+sb.w+R*3 && y>=sb.y-R*3 && y<=sb.y+sb.h+R*3;
-      const byKode = {};
-      all.forEach(n => {
-        const k = (n.kode || '').trim().toUpperCase();
-        if(!k) return;
-        if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
-        (byKode[k] = byKode[k] || []).push(n);
-      });
-      Object.keys(byKode).forEach(kodeKey => {
-        const group = byKode[kodeKey];
-        const basePos = resolveKodePosition(group[0].kode || kodeKey);
-        if(!basePos){ console.log('[SLD] skip pin (kode tidak ditemukan di SVG):', kodeKey); return; }
-        if(!inBounds(basePos.x, basePos.y)){ console.log('[SLD] skip pin di luar bounds:', kodeKey); return; }
-        group.forEach((n, idx) => {
-          let x = basePos.x, y = basePos.y;
-          if(group.length > 1){ x += (idx - (group.length - 1) / 2) * (R * 2.4); }
-          const g=document.createElementNS('http://www.w3.org/2000/svg','g');
-          g.setAttribute('class','sld-pin');
-          g.setAttribute('data-id', n.id);
-          g.setAttribute('data-kode', (n.kode||'').trim());
-          g.setAttribute('transform', `translate(${x},${y})`);
-          const col=STATUS_COLOR[n.status]||'#14a2ba';
-          const titleTxt = [n.kode, n.gardu, n.garduHubung, n.text].filter(Boolean).join(' — ');
-          g.innerHTML=`<circle r="${R}" fill="${col}" stroke="#fff" stroke-width="${R*0.22}" style="cursor:pointer"/><text y="${R*0.4}" text-anchor="middle" font-size="${R*1.2}" font-weight="bold" fill="#fff" style="pointer-events:none">${n.type==='marker'?'⚑':'✎'}</text><title>${esc(titleTxt)} [${STATUS_LABEL[n.status]||n.status}]</title>`;
-          g.addEventListener('contextmenu',ev=>{ ev.preventDefault(); ev.stopPropagation(); openNoteCtx(ev.clientX,ev.clientY,n); });
-          g.addEventListener('click',ev=>{ ev.stopPropagation(); showKodeNav(n.kode, n.id); locateNoteByKode(n); });
-          g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); openNoteEdit(x,y,'note',n.id); });
-          vp.appendChild(g);
-        });
-      });
+      document.querySelectorAll('.sld-pin').forEach(el=>el.remove());
+      const canvas=document.getElementById('sldCanvas');
+      if(canvas) canvas.querySelectorAll('.sld-pulse-overlay').forEach(el=>el.remove());
+      const svg=getSvg();
+      if(svg) svg.querySelectorAll('.sld-pulse,.sld-pin').forEach(el=>el.remove());
     }
 
     function notesWithSameKode(kode){
@@ -1046,19 +1070,8 @@
       });
       drawMarkers();
       renderNoteList();
-      const label={all:'semua status',open:'🔴 Gangguan / Baru',progress:'🟡 Dalam Pengerjaan',done:'🟢 Selesai / Normal'}[s]||s;
-      toast('Pin difilter: '+label);
-    }
-
-    function togglePinsHidden(){
-      pinsHidden = !pinsHidden;
-      const b=document.getElementById('btnHidePins');
-      if(b){
-        b.textContent = pinsHidden ? '👁 Tampilkan Pin' : '👁 Sembunyikan Pin';
-        b.className = pinsHidden ? chipOn : chipOff;
-      }
-      drawMarkers();
-      toast(pinsHidden?'Pin disembunyikan (diagram bersih)':'Pin ditampilkan kembali');
+      const label={all:'semua status',open:'Gangguan / Baru',progress:'Dalam Pengerjaan',done:'Selesai / Normal'}[s]||s;
+      toast('Filter catatan: '+label);
     }
 
     /* ================= LIHAT CATATAN ================= */
@@ -1101,8 +1114,12 @@
               <p class="text-[13px] leading-snug break-words" title="${esc(titleFull)}">${summaryHtml}</p>
             </div>
             <div class="flex items-center gap-0.5 shrink-0 pt-0.5">
-              <button type="button" data-toggle="${esc(n.id)}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-[#14a2ba] hover:bg-[#14a2ba]/10 rounded text-xs font-bold transition" title="Lihat detail">▾</button>
-              <button type="button" data-menu="${esc(n.id)}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded font-bold" title="Update / Hapus">⋯</button>
+              <button type="button" data-toggle="${esc(n.id)}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-[#14a2ba] hover:bg-[#14a2ba]/10 rounded transition" title="Lihat detail">
+                <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <button type="button" data-menu="${esc(n.id)}" class="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded transition" title="Update / Hapus">
+                <svg class="w-4 h-4 pointer-events-none" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+              </button>
             </div>
           </div>
           <div data-detail="${esc(n.id)}" class="hidden px-2.5 pb-2.5 pt-0 border-t border-slate-100 bg-slate-50/80">
@@ -1115,6 +1132,8 @@
 
     (function(){
       const box=document.getElementById('noteList');
+      const chevDown = '<svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
+      const chevUp = '<svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>';
       box.addEventListener('click',e=>{
         const tog=e.target.closest('[data-toggle]');
         if(tog){
@@ -1124,10 +1143,10 @@
           if(!detail) return;
           const open=!detail.classList.contains('hidden');
           box.querySelectorAll('[data-detail]').forEach(d=>d.classList.add('hidden'));
-          box.querySelectorAll('[data-toggle]').forEach(b=>{ b.textContent='▾'; b.classList.remove('text-[#14a2ba]'); });
+          box.querySelectorAll('[data-toggle]').forEach(b=>{ b.innerHTML=chevDown; b.classList.remove('text-[#14a2ba]'); });
           if(!open){
             detail.classList.remove('hidden');
-            tog.textContent='▴';
+            tog.innerHTML=chevUp;
             tog.classList.add('text-[#14a2ba]');
           }
           return;
@@ -1393,8 +1412,8 @@
       found.forEach(f=>{
         const el=document.createElement('button');
         el.className='w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-[#14a2ba]/10 text-slate-700 truncate border border-transparent hover:border-[#14a2ba]/30 transition flex items-center gap-2';
-        const badge={text:'T',title:'ℹ',attr:'#',layer:'▣'}[f.type]||'?';
-        el.innerHTML=`<span class="text-[#14a2ba] font-bold">${badge}</span><span class="truncate"></span>`;
+        const badge={text:'T',title:'i',attr:'#',layer:'L'}[f.type]||'?';
+        el.innerHTML=`<span class="w-4 h-4 rounded bg-[#14a2ba]/10 text-[#14a2ba] font-bold text-[10px] inline-flex items-center justify-center shrink-0">${badge}</span><span class="truncate"></span>`;
         el.lastChild.textContent=f.label;
         el.onclick=()=>locateEl(f.el);
         box.appendChild(el);
