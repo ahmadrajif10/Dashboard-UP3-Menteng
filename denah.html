@@ -82,6 +82,7 @@
     .status-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
     .status-dot.open{background:#e11d48}.status-dot.progress{background:#f59e0b}
     .status-dot.done{background:#10b981}.status-dot.all{background:var(--accent)}
+    .status-dot.dist{background:#0284c7}
     .status-btn.active .status-dot{box-shadow:0 0 0 2px rgba(255,255,255,.7)}
     .count-badge{margin-left:auto;background:rgba(100,116,139,.15);padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}
     .status-btn.active .count-badge{background:rgba(255,255,255,.28)}
@@ -104,6 +105,7 @@
     .legend-item:last-child{margin-bottom:0}
     .legend-icon{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
     .legend-icon.gardu{background:var(--accent);border-radius:5px}
+    .legend-icon.dist{background:#0284c7;width:12px;height:12px}
     .legend-icon.open{background:#e11d48}.legend-icon.progress{background:#f59e0b}.legend-icon.done{background:#10b981}
 
     /* ===== Loading & toast ===== */
@@ -128,6 +130,8 @@
     /* ===== Marker ===== */
     .gi-pin{width:34px;height:34px;border-radius:9px;background:var(--accent);border:3px solid #fff;
       box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff}
+    .dist-pin{width:16px;height:16px;border-radius:50%;background:#0284c7;border:2.5px solid #fff;
+      box-shadow:0 1px 4px rgba(0,0,0,.4)}
     .note-wrap{position:relative;width:24px;height:24px}
     .note-dot{position:absolute;inset:0;border-radius:50%;background:var(--c);border:3px solid #fff;
       box-shadow:0 1px 5px rgba(0,0,0,.4);z-index:2}
@@ -140,7 +144,7 @@
     .custom-popup .leaflet-popup-tip{background:var(--panel-bg)}
     .custom-popup .leaflet-popup-content{margin:0}
     .custom-popup a.leaflet-popup-close-button{color:var(--panel-sub)}
-    .popup-content{padding:14px 16px;min-width:230px}
+    .popup-content{padding:14px 16px;min-width:230px;max-width:300px}
     .popup-header{display:flex;align-items:center;gap:11px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--panel-border)}
     .popup-icon{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
     .popup-icon.sq{border-radius:10px}
@@ -154,6 +158,8 @@
     .popup-sep{margin-top:8px;padding-top:8px;border-top:1px solid var(--panel-border)}
     .status-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;color:#fff}
     .status-badge.open{background:#e11d48}.status-badge.progress{background:#f59e0b}.status-badge.done{background:#10b981}
+    .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
+      background:rgba(2,132,199,.12);color:#0284c7;border:1px solid rgba(2,132,199,.3)}
 
     /* ===== Mobile ===== */
     @media (max-width:768px){
@@ -189,7 +195,7 @@
     <div class="sidebar" id="sidebar">
       <div class="filter-group">
         <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
-        <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, atau catatan..."></div>
+        <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, penyulang..."></div>
       </div>
       <div class="filter-group">
         <h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
@@ -199,6 +205,14 @@
           <button class="status-btn" data-filter="progress" onclick="setFilter('progress')"><span class="status-dot progress"></span>Dalam Pengerjaan<span class="count-badge" id="countProgress">0</span></button>
           <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
         </div>
+      </div>
+      <!-- ✅ BARU: toggle Gardu Distribusi -->
+      <div class="filter-group">
+        <h3><span data-ico="building" data-size="14"></span>Gardu Distribusi</h3>
+        <button id="btnDist" class="status-btn active" onclick="toggleDist()">
+          <span class="status-dot dist"></span>Tampilkan di Peta
+          <span class="count-badge" id="countDist">0</span>
+        </button>
       </div>
       <div class="filter-group">
         <h3><span data-ico="building" data-size="14"></span>Filter Gardu Induk</h3>
@@ -223,6 +237,7 @@
   <div class="legend">
     <h4>Keterangan</h4>
     <div class="legend-item"><div class="legend-icon gardu"></div><span>Gardu Induk</span></div>
+    <div class="legend-item"><div class="legend-icon dist"></div><span>Gardu Distribusi</span></div>
     <div class="legend-item"><div class="legend-icon open"></div><span>Gangguan / Baru</span></div>
     <div class="legend-item"><div class="legend-icon progress"></div><span>Dalam Pengerjaan</span></div>
     <div class="legend-item"><div class="legend-icon done"></div><span>Selesai / Normal</span></div>
@@ -237,7 +252,6 @@
     const APPS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
     const DEFAULT_CENTER=[-6.1944,106.8229], DEFAULT_ZOOM=13;
 
-    // ✅ "Peta Standar" DIHAPUS. Default baru = Google Maps. Hibrida (Esri) tetap ada.
     const ESRI_ATTR='Citra &copy; Esri, Maxar, Earthstar Geographics';
     const STYLES={
       google:   {url:'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', subdomains:['0','1','2','3'], attr:'&copy; Google', max:20},
@@ -281,7 +295,9 @@
 
     /* ================= STATE ================= */
     let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
-    let garduData=[],notesData=[],garduLayer,noteLayer,notesError=false,usedDefaultGardu=false;
+    let garduData=[],notesData=[],distData=[],distLayer,notesLayer,garduLayer;
+    let distMarkers=[],notesMarkers=[],garduMarkers=[];
+    let showDist=true,notesError=false,distError=false,usedDefaultGardu=false;
     let currentFilter='all',currentSearch='',currentGarduFilter='';
     const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
@@ -325,11 +341,7 @@
       if(currentOverlayLayer){ map.removeLayer(currentOverlayLayer); currentOverlayLayer=null; }
       const cfg=STYLES[key];
       tileErrors=0;
-      currentTileLayer=L.tileLayer(cfg.url,{
-        attribution:cfg.attr,
-        maxZoom:cfg.max||19,
-        subdomains:cfg.subdomains||'abc'
-      }).addTo(map);
+      currentTileLayer=L.tileLayer(cfg.url,{attribution:cfg.attr,maxZoom:cfg.max||19,subdomains:cfg.subdomains||'abc'}).addTo(map);
       currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile gagal dimuat. Coba ganti "Jenis Peta" atau muat ulang halaman.',6000); });
       if(cfg.overlay){
         currentOverlayLayer=L.tileLayer(cfg.overlay,{attribution:'',maxZoom:cfg.max||19,opacity:0.92}).addTo(map);
@@ -343,8 +355,19 @@
 
     /* ================= DATA ================= */
     function lower(r){ const o={}; Object.keys(r||{}).forEach(k=>{ o[String(k).toLowerCase().trim()]=r[k]; }); return o; }
-    function validLat(v){ v=parseFloat(v); return isFinite(v)&&v>=-90&&v<=90 ? v : null; }
-    function validLng(v){ v=parseFloat(v); return isFinite(v)&&v>=-180&&v<=180 ? v : null; }
+
+    // ✅ Parser angka yang mendukung format Indonesia "106,8390967"
+    function parseNum(v){
+      if(v==null) return null;
+      if(typeof v==='number') return isFinite(v)?v:null;
+      let s=String(v).trim().replace(/\s/g,'');
+      if(!s) return null;
+      if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.');
+      const n=parseFloat(s);
+      return isFinite(n)?n:null;
+    }
+    function validLat(v){ const n=parseNum(v); return n!=null&&n>=-90&&n<=90 ? n : null; }
+    function validLng(v){ const n=parseNum(v); return n!=null&&n>=-180&&n<=180 ? n : null; }
 
     function normGardu(r){
       const o=lower(r);
@@ -358,6 +381,29 @@
         kapasitas:o['kapasitas (mva)']||o['kapasitas']||'',status:o['status']||'Aktif',
         area:o['area layanan']||'',penyulang:o['jumlah penyulang']||'',alamat:o['alamat']||''};
     }
+
+    // ✅ BARU: normalisasi baris sheet "Gardu Distribusi" (X=longitude, Y=latitude)
+    function normDist(r){
+      const o=lower(r);
+      const lat=validLat(o['y']), lng=validLng(o['x']);
+      if(lat==null||lng==null) return null;
+      const name=String(o['name']||o['nama']||'').trim();
+      if(!name) return null;
+      return {
+        name,
+        gi: String(o['gardu_induk']||'').trim(),
+        penyulang: String(o['penyulang']||'').trim(),
+        trafo: String(o['trafo_gi']||'').trim(),
+        alamat: String(o['alamat']||'').trim(),
+        jenisGardu: String(o['jenis_gardu']||'').trim(),
+        jenisPelayanan: String(o['jenis_pelayanan']||'').trim(),
+        jumlahTrafo: parseNum(o['jumlah_trafo']),
+        kv: parseNum(o['pasitas_trafo_kv']!=null?o['pasitas_trafo_kv']:o['kapasitas_trafo_kv']),
+        kawasan: String(o['kawasan']||'').trim(),
+        lat, lng
+      };
+    }
+
     function normStatus(s){
       s=String(s||'open').toLowerCase();
       if(/selesai|done|normal/.test(s)) return 'done';
@@ -399,27 +445,39 @@
 
     async function loadData(){
       setProgress('Menghubungi server data...');
-      notesError=false;
-      const [g,n]=await Promise.allSettled([fetchJson(APPS_SCRIPT_URL+'gardu'),fetchJson(APPS_SCRIPT_URL+'notes')]);
+      notesError=false; distError=false;
+      const [g,n,d]=await Promise.allSettled([
+        fetchJson(APPS_SCRIPT_URL+'gardu'),
+        fetchJson(APPS_SCRIPT_URL+'notes'),
+        fetchJson(APPS_SCRIPT_URL+'distribusi')   // ✅ BARU
+      ]);
 
-      setProgress('Memproses data gardu...');
+      setProgress('Memproses data gardu induk...');
       let rows=[];
-      if(g.status==='fulfilled'){ const d=g.value; rows=Array.isArray(d)?d:(d&&d.data)||[]; }
+      if(g.status==='fulfilled'){ const dd=g.value; rows=Array.isArray(dd)?dd:(dd&&dd.data)||[]; }
       garduData=rows.map(normGardu).filter(Boolean);
       usedDefaultGardu=false;
       if(!garduData.length){ garduData=getDefaultGarduData().map(normGardu).filter(Boolean); usedDefaultGardu=true; }
 
       setProgress('Memproses data catatan...');
       if(n.status==='fulfilled'&&(Array.isArray(n.value)||(n.value&&Array.isArray(n.value.data)))){
-        const d=Array.isArray(n.value)?n.value:n.value.data;
-        notesData=d.map(normNote).filter(x=>x.id||x.kode||x.text);
+        const dd=Array.isArray(n.value)?n.value:n.value.data;
+        notesData=dd.map(normNote).filter(x=>x.id||x.kode||x.text);
       } else { notesData=[]; notesError=true; }
       notesData.forEach(x=>{ x._gi=matchGI(x); });
+
+      setProgress('Memproses data gardu distribusi...');
+      if(d.status==='fulfilled'&&(Array.isArray(d.value)||(d.value&&Array.isArray(d.value.data)))){
+        const dd=Array.isArray(d.value)?d.value:d.value.data;
+        distData=dd.map(normDist).filter(Boolean);
+        if(!distData.length) distError=true;
+      } else { distData=[]; distError=true; }
 
       populateGarduFilter();
       renderMarkers();
       fitToData();
       document.getElementById('loading').style.display='none';
+      if(distData.length) showToast('✓ '+distData.length+' gardu distribusi dimuat',3000);
     }
 
     function getDefaultGarduData(){
@@ -439,6 +497,10 @@
     function createGarduIcon(){
       return L.divIcon({className:'',html:'<div class="gi-pin">'+ico('bolt',18)+'</div>',iconSize:[34,34],iconAnchor:[17,17],popupAnchor:[0,-17]});
     }
+    // ✅ BARU: ikon gardu distribusi (titik kecil biru langit)
+    function createDistIcon(){
+      return L.divIcon({className:'',html:'<div class="dist-pin"></div>',iconSize:[16,16],iconAnchor:[8,8],popupAnchor:[0,-8]});
+    }
     function createNoteIcon(status,dx,dy){
       dx=dx||0; dy=dy||0;
       const c=(STATUS[status]||STATUS.open).color;
@@ -448,6 +510,23 @@
 
     function fmtTs(ts){ if(!ts) return '-'; try{ return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '-'; } }
     function row(icon,label,value){ return '<div class="popup-row"><span class="popup-label">'+ico(icon,13)+label+'</span><span class="popup-value">'+value+'</span></div>'; }
+
+    // ✅ BARU: popup gardu distribusi
+    function createDistPopup(d){
+      const chips=[];
+      if(d.jenisPelayanan) chips.push('<span class="chip">'+esc(d.jenisPelayanan)+'</span>');
+      if(d.jenisGardu) chips.push('<span class="chip">'+esc(d.jenisGardu)+'</span>');
+      return '<div class="popup-content"><div class="popup-header"><div class="popup-icon" style="background:#0284c7">'+ico('bolt',20)+'</div>'
+        +'<div><div class="popup-title">'+esc(d.name)+'</div><div class="popup-subtitle">'+(d.gi?'GI '+esc(d.gi):'Gardu Distribusi')+'</div></div></div>'
+        +(chips.length?'<div class="popup-row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">'+chips.join('')+'</div>':'')
+        +(d.penyulang?row('chip','Penyulang',esc(d.penyulang)):'')
+        +(d.trafo?row('bolt','Trafo GI',esc(d.trafo)):'')
+        +(d.jumlahTrafo!=null&&d.jumlahTrafo!==''?row('chip','Jumlah Trafo',String(d.jumlahTrafo)):'')
+        +(d.kv!=null&&d.kv!==''?row('bolt','Kapasitas',d.kv+' kVA'):'')
+        +(d.kawasan?row('map','Kawasan',esc(d.kawasan)):'')
+        +(d.alamat?'<div class="popup-row popup-sep col"><span class="popup-label">'+ico('pin',13)+'Alamat</span><span class="popup-value">'+esc(d.alamat)+'</span></div>':'')
+        +'</div>';
+    }
 
     function createGarduPopup(g){
       const mine=notesData.filter(n=>n._gi===g), open=mine.filter(n=>n.status==='open').length;
@@ -475,7 +554,7 @@
     function baseNotes(){
       const q=currentSearch.trim().toLowerCase();
       return notesData.filter(n=>{
-        if(currentGarduFilter&&(!n._gi||n._gi.kode!==currentGarduFilter)) return false;
+        if(currentGarduFilter&&(!n._gi||giKey(n._gi.nama)!==giKey(currentGarduFilter)&&giKey(n._gi.kode)!==giKey(currentGarduFilter))) return false;
         if(q){
           const hay=[n.text,n.kode,n.gardu,n.hubung,n.penyulang,n._gi&&n._gi.nama].join(' ').toLowerCase();
           if(!hay.includes(q)) return false;
@@ -485,7 +564,7 @@
     }
 
     function renderMarkers(){
-      garduLayer.clearLayers(); noteLayer.clearLayers();
+      garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers();
       const q=currentSearch.trim().toLowerCase();
       const base=baseNotes();
       const cnt={open:0,progress:0,done:0}; base.forEach(n=>cnt[n.status]++);
@@ -495,8 +574,9 @@
       document.getElementById('countDone').textContent=cnt.done;
       const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
 
+      // Gardu Induk
       garduData.forEach(g=>{
-        if(currentGarduFilter&&g.kode!==currentGarduFilter) return;
+        if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
         if(q){
           const selfMatch=(g.nama+' '+g.kode).toLowerCase().includes(q);
           if(!selfMatch&&!visible.some(n=>n._gi===g)) return;
@@ -507,6 +587,25 @@
         garduLayer.addLayer(m);
       });
 
+      // ✅ BARU: Gardu Distribusi
+      let distShown=0;
+      if(showDist){
+        distData.forEach(d=>{
+          if(currentGarduFilter&&giKey(d.gi)!==giKey(currentGarduFilter)) return;
+          if(q){
+            const hay=[d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ').toLowerCase();
+            if(!hay.includes(q)) return;
+          }
+          const m=L.marker([d.lat,d.lng],{icon:createDistIcon(),zIndexOffset:50});
+          m.bindPopup(createDistPopup(d),{className:'custom-popup',maxWidth:320});
+          m.bindTooltip(esc(d.name),{direction:'top',offset:[0,-10]});
+          distLayer.addLayer(m);
+          distShown++;
+        });
+      }
+      document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
+
+      // Catatan
       const groups=new Map(); let unplaced=0;
       visible.forEach(n=>{
         if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -526,20 +625,30 @@
       const m=L.marker([lat,lng],{icon:createNoteIcon(n.status,dx,dy),zIndexOffset:500});
       m.bindPopup(createNotePopup(n),{className:'custom-popup',maxWidth:320});
       m.bindTooltip(esc([n.kode,n.gardu].filter(Boolean).join(' • ')||'Catatan'),{direction:'top',offset:[dx,dy-14]});
-      noteLayer.addLayer(m);
+      notesLayer.addLayer(m);
+    }
+
+    // ✅ BARU: toggle distribusi
+    function toggleDist(){
+      showDist=!showDist;
+      document.getElementById('btnDist').classList.toggle('active',showDist);
+      renderMarkers();
+      showToast(showDist?'Gardu distribusi ditampilkan':'Gardu distribusi disembunyikan',2500);
     }
 
     function updateNotice(unplaced){
       const el=document.getElementById('notice'); let html='';
       if(notesError) html+='<div>'+ico('warn',14)+'</div><div>Catatan gagal dimuat dari spreadsheet.<br><button onclick="retryLoad()">Coba lagi</button></div>';
       else if(unplaced>0) html+='<div>'+ico('info',14)+'</div><div>'+unplaced+' catatan tidak ditampilkan karena Gardu Induk-nya tidak dikenali di data lokasi.</div>';
-      else if(usedDefaultGardu) html+='<div>'+ico('info',14)+'</div><div>Lokasi gardu induk memakai data bawaan (perkiraan).</div>';
+      if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat. Pastikan Apps Script punya <b>action=distribusi</b> (sheet "Gardu Distribusi") lalu deploy Versi Baru.</div>';
+      else if(!distData.length) html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Sheet "Gardu Distribusi" kosong / tidak ditemukan.</div>';
       el.innerHTML=html; el.classList.toggle('show',!!html);
     }
     function retryLoad(){ document.getElementById('loading').style.display='block'; loadData(); }
 
     function fitToData(){
       const pts=garduData.map(g=>[g.lat,g.lng]);
+      distData.forEach(d=>pts.push([d.lat,d.lng]));
       notesData.forEach(n=>{ if(n.lat!=null&&n.lng!=null) pts.push([n.lat,n.lng]); });
       if(!pts.length) return;
       if(pts.length===1) map.setView(pts[0],15);
@@ -549,20 +658,27 @@
     /* ================= FILTER ================= */
     function setFilter(f){
       currentFilter=f;
-      document.querySelectorAll('.status-btn').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));
+      document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f));
       renderMarkers();
     }
     function applyFilters(){ currentGarduFilter=document.getElementById('garduFilter').value; renderMarkers(); }
     function resetFilters(){
       currentFilter='all'; currentSearch=''; currentGarduFilter='';
       document.getElementById('searchInput').value=''; document.getElementById('garduFilter').value='';
-      document.querySelectorAll('.status-btn').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
+      document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
       renderMarkers(); fitToData();
     }
+    // ✅ Dropdown GI diisi dari gabungan GI induk + GARDU_INDUK sheet distribusi
     function populateGarduFilter(){
       const sel=document.getElementById('garduFilter');
       sel.innerHTML='<option value="">Semua Gardu Induk</option>';
-      garduData.forEach(g=>{ const o=document.createElement('option'); o.value=g.kode; o.textContent=g.nama; sel.appendChild(o); });
+      const seen=new Set();
+      const addOpt=(label)=>{
+        const k=giKey(label); if(!k||seen.has(k)) return; seen.add(k);
+        const o=document.createElement('option'); o.value=label; o.textContent=label; sel.appendChild(o);
+      };
+      garduData.forEach(g=>addOpt(g.nama));
+      distData.forEach(d=>{ if(d.gi) addOpt(d.gi); });
     }
     document.getElementById('searchInput').addEventListener('input',e=>{ currentSearch=e.target.value; renderMarkers(); });
 
@@ -572,8 +688,9 @@
       setProgress('Membuka peta...');
       map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
       L.control.zoom({position:'topright'}).addTo(map);
+      distLayer=L.layerGroup().addTo(map);
       garduLayer=L.layerGroup().addTo(map);
-      noteLayer=L.layerGroup().addTo(map);
+      notesLayer=L.layerGroup().addTo(map);
       const saved=localStorage.getItem('denah_style');
       setMapStyle(STYLES[saved]?saved:'google');
       applyTheme(localStorage.getItem('denah_theme')==='dark');
