@@ -137,11 +137,12 @@
     .gi-pin{position:absolute;inset:0;border-radius:6px;background:var(--accent);border:2.5px solid #fff;
       box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;z-index:2}
     .gi-wrap::after{content:'';position:absolute;inset:-2px;border-radius:8px;background:var(--accent);opacity:.75;
-      animation:gipulse 2s ease-out infinite;z-index:1}
+      animation:gipulse 1.6s ease-out infinite;z-index:1}
     @keyframes gipulse{
       0%{transform:scale(1);opacity:.75}
       100%{transform:scale(3.2);opacity:0}
     }
+
 
     .dist-pin{width:14px;height:14px;border-radius:50%;background:var(--dc,#0284c7);border:2px solid #fff;
       box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -1011,7 +1012,34 @@ function setFilter(f) {
 function applyFilters() {
   currentGarduFilter = document.getElementById('garduFilter').value;
   renderMarkers();
+  // Transisi peta ke pusat GI yang dipilih
+  if (currentGarduFilter && map) {
+    const g = garduData.find(x =>
+      giKey(x.nama) === giKey(currentGarduFilter) ||
+      giKey(x.kode) === giKey(currentGarduFilter) ||
+      x.nama === currentGarduFilter ||
+      x.kode === currentGarduFilter
+    );
+    if (g && isFinite(g.lat) && isFinite(g.lng)) {
+      map.flyTo([g.lat, g.lng], Math.max(map.getZoom(), 15), {
+        animate: true,
+        duration: 0.9
+      });
+      return;
+    }
+    // fallback: centroid dari titik distribusi GI tersebut
+    const pts = distData.filter(d => giKey(d.gi) === giKey(currentGarduFilter));
+    if (pts.length) {
+      const lat = pts.reduce((s, d) => s + d.lat, 0) / pts.length;
+      const lng = pts.reduce((s, d) => s + d.lng, 0) / pts.length;
+      map.flyTo([lat, lng], Math.max(map.getZoom(), 15), {
+        animate: true,
+        duration: 0.9
+      });
+    }
+  }
 }
+
 
 function resetFilters() {
   currentFilter = 'all';
