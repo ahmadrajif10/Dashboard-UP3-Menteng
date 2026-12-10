@@ -124,7 +124,6 @@
     .notice button{margin-top:6px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;
       color:inherit;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
 
-    /* ===== LEGENDA DENGAN TOGGLE ===== */
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
       color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;
       max-height:70vh;overflow-y:auto;min-width:220px;transition:opacity .25s, transform .25s}
@@ -276,7 +275,6 @@
   <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
 </div>
 
-<!-- ✅ LEGENDA DENGAN TOGGLE -->
 <div class="legend" id="legend">
   <div class="legend-header">
     <h4>Keterangan</h4>
@@ -285,14 +283,14 @@
   <div class="legend-item"><div class="legend-icon gardu"></div><span>Gardu Induk</span></div>
   <div class="legend-item"><div class="legend-icon dist"></div><span>Gardu Distribusi (warna per GI)</span></div>
   <div class="legend-item"><div class="legend-icon gh"></div><span>Gardu Hubung</span></div>
-  <div class="legend-item"><div class="legend-icon bw"></div><span>Batas Wilayah Menteng</span></div>
+  <div class="legend-item"><div class="legend-icon bw"></div><span>Batas Wilayah (per Kelurahan)</span></div>
   <div class="legend-item"><div class="legend-icon open"></div><span>Gangguan / Baru</span></div>
   <div class="legend-item"><div class="legend-icon progress"></div><span>Dalam Pengerjaan</span></div>
   <div class="legend-item"><div class="legend-icon done"></div><span>Selesai / Normal</span></div>
 
   <div class="legend-divider"></div>
   <div class="legend-section-title">⚙️ Pengaturan Tampilan</div>
-  <label class="legend-toggle" title="Tampilkan/sembunyikan garis batas wilayah">
+  <label class="legend-toggle" title="Tampilkan/sembunyikan batas wilayah">
     <input type="checkbox" id="toggleBW" checked onchange="toggleBWLayer(this.checked)">
     <span class="legend-icon bw"></span>
     <span>Batas Wilayah</span>
@@ -303,7 +301,6 @@
     <span>Animasi Pulse</span>
   </label>
 </div>
-<!-- Tombol buka legenda saat ditutup -->
 <button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda">🗺️</button>
 
 <div id="map"></div>
@@ -383,24 +380,17 @@ function toggleSidebar(){
   localStorage.setItem('denah_sidebar',sidebarOpen?'open':'closed');
 }
 
-// ✅ Toggle legenda
 function toggleLegend(){
   legendOpen=!legendOpen;
   document.getElementById('legend').classList.toggle('collapsed',!legendOpen);
   document.getElementById('legendOpenBtn').classList.toggle('show',!legendOpen);
   localStorage.setItem('denah_legend',legendOpen?'open':'closed');
 }
-
-// ✅ Toggle batas wilayah
 function toggleBWLayer(on){
   showBW=!!on;
-  if(bwLayer){
-    if(showBW) map.addLayer(bwLayer); else map.removeLayer(bwLayer);
-  }
+  if(bwLayer){ if(showBW) map.addLayer(bwLayer); else map.removeLayer(bwLayer); }
   showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
 }
-
-// ✅ Toggle animasi pulse
 function togglePulseAnim(on){
   showPulse=!!on;
   document.body.classList.toggle('no-pulse',!showPulse);
@@ -475,14 +465,33 @@ function normGH(r){
   };
 }
 
-// ✅ Normalisasi Batas Wilayah
+// ✅ BARU: parse 1 ring polygon per baris (satu kelurahan)
+function parseRing(row){
+  const o=row.o||row;
+  const raw=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik','wkt'])||'').trim();
+  if(!raw) return null;
+  let pairs=raw.split(/[;\n]+/);
+  let pts=[];
+  pairs.forEach(p=>{
+    let nums;
+    if(p.includes(',')){ nums=p.replace(/[\[\]\(\)]/g,'').split(',').map(s=>parseFloat(s.trim())); }
+    else { nums=p.trim().split(/\s+/).map(s=>parseFloat(s)); }
+    if(nums.length>=2 && !isNaN(nums[0]) && !isNaN(nums[1])) pts.push(nums);
+  });
+  if(pts.length<3) return null;
+  // Deteksi urutan: kalau nilai pertama ~106 (lng) & kedua ~-6 (lat) → tukar
+  const first=pts[0];
+  const looksLngFirst = Math.abs(first[0])>50 && Math.abs(first[1])<90;
+  return pts.map(p => looksLngFirst ? [p[1],p[0]] : [p[0],p[1]]);
+}
+
 function normBW(r){
   const o=lower(r);
   const lat=validLat(pick(o,['latitude','lat','y']));
   const lng=validLng(pick(o,['longitude','lng','lon','x']));
-  const nama=String(pick(o,['nama','name','nama wilayah','wilayah','area','kawasan'])||'').trim();
-  const rawCoords=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik'])||'').trim();
-  return { nama:nama||'Batas Wilayah Menteng', lat, lng, rawCoords, o };
+  const nama=String(pick(o,['nama','name','nama wilayah','wilayah','area','kawasan','namobj'])||'').trim();
+  const rawCoords=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik','wkt'])||'').trim();
+  return { nama:nama||'Kelurahan', lat, lng, rawCoords, o };
 }
 
 function normDist(r){
@@ -549,22 +558,6 @@ function buildGIListFromDist(){
   garduData=garduData.concat(add);
 }
 
-// ✅ Parse koordinat polygon
-function parsePolygonCoords(row){
-  const o=row.o||row;
-  const raw=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik'])||'').trim();
-  if(raw){
-    const pairs=raw.split(/[;\n]+/);
-    const pts=[];
-    pairs.forEach(p=>{
-      const nums=p.replace(/[\[\]\(\)]/g,'').split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n));
-      if(nums.length>=2) pts.push([nums[0],nums[1]]);
-    });
-    if(pts.length>=3) return pts;
-  }
-  return null;
-}
-
 async function loadData(){
   setProgress('Menghubungi server data...');
   notesError=false; distError=false; ghError=false; bwError=false; giError=false;
@@ -621,7 +614,7 @@ async function loadData(){
   const msgs=[];
   if(giSource==='sheet') msgs.push('✓ '+garduData.length+' GI dari sheet');
   if(ghData.length) msgs.push('✓ '+ghData.length+' Gardu Hubung');
-  if(bwData.length) msgs.push('✓ '+bwData.length+' titik batas wilayah');
+  if(bwData.length) msgs.push('✓ '+bwData.length+' kelurahan batas wilayah');
   if(msgs.length) showToast(msgs.join(' • '),4000);
 }
 
@@ -705,13 +698,12 @@ function createNotePopup(n){
     +row('clock','Waktu',esc(fmtTs(n.ts)))+'</div>';
 }
 
-// ✅ Popup batas wilayah
 function createBWPopup(name, points){
   const area=points?points.length+' titik koordinat':'';
   return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:var(--bw-color)">'+ico('map',20)+'</div>'
-    +'<div><div class="popup-title">'+esc(name||'Batas Wilayah Menteng')+'</div><div class="popup-subtitle">Area Pelayanan PLN UP2D</div></div></div>'
+    +'<div><div class="popup-title">'+esc(name||'Kelurahan')+'</div><div class="popup-subtitle">Batas Wilayah Administrasi</div></div></div>'
     +(area?row('info','Titik Polygon',area):'')
-    +'<div class="popup-row popup-sep"><span class="popup-label">'+ico('info',13)+'Info</span><span class="popup-value" style="text-align:left;font-size:11px">Batas wilayah pelayanan PLN UP2D Menteng.</span></div></div>';
+    +'<div class="popup-row popup-sep"><span class="popup-label">'+ico('info',13)+'Info</span><span class="popup-value" style="text-align:left;font-size:11px">Batas wilayah kelurahan di area pelayanan PLN UP2D Menteng.</span></div></div>';
 }
 
 function baseNotes(){
@@ -773,50 +765,33 @@ function renderMarkers(){
   }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
 
-  // ✅ BARU: render batas wilayah — fill kuning + garis putus-putus bergerak
+  // ✅ BARU: render 1 polygon per kelurahan (tidak digabung)
   if(showBW && bwData.length){
-    const polygons=new Map();
     bwData.forEach(b=>{
-      const pts=parsePolygonCoords(b);
-      if(!pts) return;
-      const name=b.nama||'Batas Wilayah Menteng';
-      if(!polygons.has(name)) polygons.set(name,[]);
-      polygons.get(name).push(...pts);
-    });
-    // Fallback: convex hull sederhana dari titik-titik
-    if(polygons.size===0 && bwData.length>=3){
-      const allPts=bwData.filter(b=>b.lat!=null&&b.lng!=null).map(b=>[b.lat,b.lng]);
-      if(allPts.length>=3){
-        const cx=allPts.reduce((s,p)=>s+p[0],0)/allPts.length;
-        const cy=allPts.reduce((s,p)=>s+p[1],0)/allPts.length;
-        allPts.sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));
-        polygons.set('Batas Wilayah Menteng',allPts);
+      let ring = parseRing(b);
+      // Fallback: kalau baris ini cuma 1 titik, kumpulkan dari baris lain dengan nama sama
+      if(!ring && b.lat!=null && b.lng!=null){
+        const same = bwData.filter(x=>x.nama===b.nama && x.lat!=null && x.lng!=null);
+        if(same.length>=3){
+          const cx=same.reduce((s,p)=>s+p.lat,0)/same.length;
+          const cy=same.reduce((s,p)=>s+p.lng,0)/same.length;
+          ring = same.map(p=>[p.lat,p.lng]);
+          ring.sort((a,b)=>Math.atan2(a[0]-cx,a[1]-cy)-Math.atan2(b[0]-cx,b[1]-cy));
+        }
       }
-    }
-    polygons.forEach((pts,name)=>{
-      const closed=[...pts, pts[0]];
-      
-      // Layer 1: Fill kuning transparan
-      const fill=L.polygon(closed,{
-        color:'transparent',
-        fillColor:'#FDE047',
-        fillOpacity:0.28,
-        weight:0,
-        interactive:true
-      }).addTo(bwLayer);
-      fill.bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320});
-      fill.bindTooltip(esc(name),{sticky:true,direction:'top'});
-      
-      // Layer 2: Garis tepi kuning gelap putus-putus dengan animasi
-      const border=L.polyline(closed,{
-        color:'#EAB308',
-        weight:2.5,
-        opacity:0.95,
-        dashArray:'12, 8',
-        className:'bw-animated',
-        fill:false,
-        interactive:false
-      }).addTo(bwLayer);
+      if(!ring || ring.length<3) return;
+      const closed=[...ring, ring[0]];
+      const name=b.nama||'Kelurahan';
+
+      // ✅ 1 L.polygon per kelurahan: fill + border sekaligus
+      L.polygon(closed,{
+        color:'#EAB308', weight:2, opacity:0.85,
+        fillColor:'#FDE047', fillOpacity:0.28,
+        dashArray:'10, 6',
+        className:'bw-animated'
+      }).addTo(bwLayer)
+        .bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320})
+        .bindTooltip(esc(name),{sticky:true,direction:'top'});
     });
   }
 
@@ -913,10 +888,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   const saved=localStorage.getItem('denah_style');
   setMapStyle(STYLES[saved]?saved:'google');
   applyTheme(localStorage.getItem('denah_theme')==='dark');
-  // ✅ Restore state dari localStorage
   if(localStorage.getItem('denah_pulse')==='off'){
-    showPulse=false;
-    document.body.classList.add('no-pulse');
+    showPulse=false; document.body.classList.add('no-pulse');
     const cb=document.getElementById('togglePulse'); if(cb) cb.checked=false;
   }
   if(localStorage.getItem('denah_legend')==='closed'){
