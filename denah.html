@@ -33,14 +33,20 @@
     #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
     #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
 
-    /* ===== ANIMASI GARIS BATAS WILAYAH ===== */
+    /* ===== BATAS WILAYAH: isi kuning + garis putus bergerak ===== */
     @keyframes bw-dash{
-      to{ stroke-dashoffset: -40; }
+      to{ stroke-dashoffset: -48; }
     }
     .bw-animated path{
-      animation: bw-dash 1.2s linear infinite;
+      animation: bw-dash 1s linear infinite;
       stroke-linecap: round;
+      stroke-linejoin: round;
     }
+    .bw-fill path{
+      /* isi area; stroke digambar terpisah oleh garis animasi */
+      stroke: none !important;
+    }
+
     /* ===== MATIKAN PULSE ===== */
     body.no-pulse .note-wrap::after,
     body.no-pulse .gi-wrap::after{
@@ -769,7 +775,7 @@ function renderMarkers(){
   }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
 
-  // ✅ BARU: render batas wilayah sebagai GARIS PUTUS-PUTUS BERGERAK
+  // Batas wilayah: isi kuning semi-transparan (seperti area admin di peta) + garis putus bergerak
   if(showBW && bwData.length){
     const polygons=new Map();
     bwData.forEach(b=>{
@@ -779,7 +785,7 @@ function renderMarkers(){
       if(!polygons.has(name)) polygons.set(name,[]);
       polygons.get(name).push(...pts);
     });
-    // Fallback: convex hull sederhana dari titik-titik
+    // Fallback: convex hull dari titik lat/lng individu
     if(polygons.size===0 && bwData.length>=3){
       const allPts=bwData.filter(b=>b.lat!=null&&b.lng!=null).map(b=>[b.lat,b.lng]);
       if(allPts.length>=3){
@@ -790,20 +796,34 @@ function renderMarkers(){
       }
     }
     polygons.forEach((pts,name)=>{
-      // Tutup polygon: tambah titik pertama di akhir
+      if(!pts || pts.length<3) return;
       const closed=[...pts, pts[0]];
-      const poly=L.polyline(closed,{
-        color:'#14a2ba',
+      // 1) Area isi kuning transparan (mirip wilayah di Google Maps)
+      const fill=L.polygon(pts,{
+        color:'transparent',
+        weight:0,
+        fillColor:'#facc15',
+        fillOpacity:0.32,
+        className:'bw-fill',
+        interactive:true
+      }).addTo(bwLayer);
+      // 2) Garis tepi putus-putus yang bergerak
+      const border=L.polyline(closed,{
+        color:'#ca8a04',
         weight:2.5,
-        opacity:0.9,
-        dashArray:'12, 8',
+        opacity:0.95,
+        dashArray:'14, 10',
+        lineCap:'round',
+        lineJoin:'round',
         className:'bw-animated',
         fill:false
       }).addTo(bwLayer);
-      poly.bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320});
-      poly.bindTooltip(esc(name),{sticky:true,direction:'top'});
+      fill.bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320});
+      fill.bindTooltip(esc(name),{sticky:true,direction:'top'});
+      border.bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320});
     });
   }
+
 
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
