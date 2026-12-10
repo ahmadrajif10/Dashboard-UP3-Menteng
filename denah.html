@@ -14,13 +14,12 @@
       --panel-border:#e2e8f0;--input-bg:#f8fafc;--hover-bg:#f1f5f9;
       --accent:#14a2ba;--accent-dark:#0f869b;--shadow:0 4px 14px rgba(15,23,42,.18);
       --sb-left:20px;--sb-w:290px;--handle-w:26px;--handle-h:54px;--radius:16px;
-      --gh-color:#7c3aed;--bw-fill:rgba(20,162,186,.12);--bw-stroke:#14a2ba;
+      --gh-color:#7c3aed;--bw-color:#14a2ba;
     }
     body.dark{
       --panel-bg:#0f172a;--panel-text:#e2e8f0;--panel-sub:#94a3b8;
       --panel-border:#1e293b;--input-bg:#1e293b;--hover-bg:#1e293b;
       --shadow:0 4px 16px rgba(0,0,0,.55);
-      --bw-fill:rgba(20,162,186,.18);
     }
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:'Inter',system-ui,sans-serif;background:#0b1220}
@@ -33,6 +32,20 @@
     #map.map-style-night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(1.15) saturate(.9)}
     #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
     #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
+
+    /* ===== ANIMASI GARIS BATAS WILAYAH ===== */
+    @keyframes bw-dash{
+      to{ stroke-dashoffset: -40; }
+    }
+    .bw-animated path{
+      animation: bw-dash 1.2s linear infinite;
+      stroke-linecap: round;
+    }
+    /* ===== MATIKAN PULSE ===== */
+    body.no-pulse .note-wrap::after,
+    body.no-pulse .gi-wrap::after{
+      display:none !important;
+    }
 
     .header{position:absolute;top:0;left:0;right:0;z-index:1000;
       background:linear-gradient(135deg,#14a2ba 0%,#0f869b 100%);color:#fff;
@@ -93,7 +106,7 @@
     .status-dot.open{background:#e11d48}.status-dot.progress{background:#f59e0b}
     .status-dot.done{background:#10b981}.status-dot.all{background:var(--accent)}
     .status-dot.dist{background:#0284c7}.status-dot.gh{background:var(--gh-color)}
-    .status-dot.bw{background:var(--bw-stroke)}
+    .status-dot.bw{background:var(--bw-color)}
     .status-btn.active .status-dot{box-shadow:0 0 0 2px rgba(255,255,255,.7)}
     .count-badge{margin-left:auto;background:rgba(100,116,139,.15);padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}
     .status-btn.active .count-badge{background:rgba(255,255,255,.28)}
@@ -108,17 +121,48 @@
     .notice button{margin-top:6px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;
       color:inherit;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
 
+    /* ===== LEGENDA DENGAN TOGGLE ===== */
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
-      color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;max-height:60vh;overflow-y:auto}
-    .legend h4{font-size:11px;font-weight:700;color:var(--panel-sub);text-transform:uppercase;letter-spacing:.6px;margin-bottom:9px}
+      color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;
+      max-height:70vh;overflow-y:auto;min-width:220px;transition:opacity .25s, transform .25s}
+    .legend.collapsed{opacity:0;transform:translateY(20px);pointer-events:none}
+    .legend-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+    .legend-header h4{font-size:11px;font-weight:700;color:var(--panel-sub);text-transform:uppercase;letter-spacing:.6px;margin:0}
+    .legend-close{background:transparent;border:none;color:var(--panel-sub);cursor:pointer;font-size:18px;
+      width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+      transition:all .2s;line-height:1}
+    .legend-close:hover{background:var(--hover-bg);color:var(--panel-text)}
     .legend-item{display:flex;align-items:center;gap:9px;margin-bottom:7px;color:var(--panel-text)}
     .legend-item:last-child{margin-bottom:0}
-    .legend-icon{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+    .legend-icon{width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);flex-shrink:0}
     .legend-icon.gardu{background:var(--accent);border-radius:6px;width:14px;height:14px}
     .legend-icon.dist{background:#0284c7;width:12px;height:12px}
     .legend-icon.gh{background:var(--gh-color);border-radius:4px}
-    .legend-icon.bw{background:var(--bw-stroke);border-radius:3px;opacity:.5}
+    .legend-icon.bw{background:transparent;border:2px dashed var(--bw-color);box-shadow:none}
     .legend-icon.open{background:#e11d48}.legend-icon.progress{background:#f59e0b}.legend-icon.done{background:#10b981}
+    .legend-icon.pulse-ico{background:var(--accent);position:relative}
+    .legend-icon.pulse-ico::after{content:'';position:absolute;inset:-3px;border-radius:50%;
+      border:2px solid var(--accent);animation:legendPulse 1.6s ease-out infinite}
+    @keyframes legendPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.8);opacity:0}}
+    body.no-pulse .legend-icon.pulse-ico::after{display:none}
+
+    .legend-divider{height:1px;background:var(--panel-border);margin:10px 0}
+    .legend-section-title{font-size:10px;font-weight:700;color:var(--panel-sub);
+      text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+    .legend-toggle{display:flex;align-items:center;gap:9px;margin-bottom:7px;cursor:pointer;
+      padding:4px 6px;border-radius:8px;transition:background .15s;color:var(--panel-text);font-size:12px}
+    .legend-toggle:hover{background:var(--hover-bg)}
+    .legend-toggle input[type=checkbox]{
+      width:16px;height:16px;accent-color:var(--accent);cursor:pointer;margin:0;flex-shrink:0}
+    .legend-toggle span{user-select:none}
+
+    /* Tombol buka legenda saat ditutup */
+    .legend-open-btn{position:absolute;bottom:30px;right:20px;z-index:1000;
+      width:44px;height:44px;border-radius:50%;background:var(--panel-bg);color:var(--panel-text);
+      border:1px solid var(--panel-border);box-shadow:var(--shadow);cursor:pointer;
+      display:none;align-items:center;justify-content:center;font-size:20px;transition:all .2s}
+    .legend-open-btn:hover{background:var(--hover-bg);transform:scale(1.05)}
+    .legend-open-btn.show{display:flex}
 
     .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2000;
       background:var(--panel-bg);color:var(--panel-text);padding:26px 34px;border-radius:16px;box-shadow:var(--shadow);text-align:center;min-width:240px}
@@ -178,7 +222,7 @@
     .chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:600;
       background:rgba(2,132,199,.12);color:#0284c7;border:1px solid rgba(2,132,199,.3)}
     .chip.gh{background:rgba(124,58,237,.12);color:#7c3aed;border-color:rgba(124,58,237,.3)}
-    .chip.bw{background:rgba(20,162,186,.12);color:var(--bw-stroke);border-color:rgba(20,162,186,.3)}
+    .chip.bw{background:rgba(20,162,186,.12);color:var(--bw-color);border-color:rgba(20,162,186,.3)}
 
     @media (max-width:768px){
       .header{padding:10px 14px}
@@ -188,6 +232,7 @@
       .sidebar{margin-left:0;width:auto;align-self:stretch;max-height:42vh}
       .sidebar-handle{width:80px;height:var(--handle-h);border:none;border-top:1px solid var(--panel-border);align-self:center}
       .legend{bottom:auto;top:76px;left:12px;right:auto;padding:10px 12px}
+      .legend-open-btn{bottom:auto;top:76px;left:12px;right:auto}
     }
 </style>
 </head>
@@ -215,7 +260,6 @@
       <div class="status-filters">
         <button id="btnDist" class="status-btn active" onclick="toggleLayer('dist')"><span class="status-dot dist"></span>Gardu Distribusi<span class="count-badge" id="countDist">0</span></button>
         <button id="btnGH" class="status-btn active" onclick="toggleLayer('gh')"><span class="status-dot gh"></span>Gardu Hubung<span class="count-badge" id="countGH">0</span></button>
-        <button id="btnBW" class="status-btn active" onclick="toggleLayer('bw')"><span class="status-dot bw"></span>Batas Wilayah Menteng</button>
       </div></div>
     <div class="filter-group"><h3><span data-ico="building" data-size="14"></span>Filter Gardu Induk</h3>
       <div class="select-wrap"><select id="garduFilter" onchange="applyFilters()"><option value="">Semua Gardu Induk</option></select></div></div>
@@ -229,7 +273,13 @@
   </div>
   <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
 </div>
-<div class="legend"><h4>Keterangan</h4>
+
+<!-- ✅ LEGENDA DENGAN TOGGLE -->
+<div class="legend" id="legend">
+  <div class="legend-header">
+    <h4>Keterangan</h4>
+    <button class="legend-close" onclick="toggleLegend()" title="Tutup legenda">×</button>
+  </div>
   <div class="legend-item"><div class="legend-icon gardu"></div><span>Gardu Induk</span></div>
   <div class="legend-item"><div class="legend-icon dist"></div><span>Gardu Distribusi (warna per GI)</span></div>
   <div class="legend-item"><div class="legend-icon gh"></div><span>Gardu Hubung</span></div>
@@ -237,7 +287,23 @@
   <div class="legend-item"><div class="legend-icon open"></div><span>Gangguan / Baru</span></div>
   <div class="legend-item"><div class="legend-icon progress"></div><span>Dalam Pengerjaan</span></div>
   <div class="legend-item"><div class="legend-icon done"></div><span>Selesai / Normal</span></div>
+
+  <div class="legend-divider"></div>
+  <div class="legend-section-title">⚙️ Pengaturan Tampilan</div>
+  <label class="legend-toggle" title="Tampilkan/sembunyikan garis batas wilayah">
+    <input type="checkbox" id="toggleBW" checked onchange="toggleBWLayer(this.checked)">
+    <span class="legend-icon bw"></span>
+    <span>Batas Wilayah</span>
+  </label>
+  <label class="legend-toggle" title="Aktifkan/matikan animasi pulse pada marker">
+    <input type="checkbox" id="togglePulse" checked onchange="togglePulseAnim(this.checked)">
+    <span class="legend-icon pulse-ico"></span>
+    <span>Animasi Pulse</span>
+  </label>
 </div>
+<!-- Tombol buka legenda saat ditutup -->
+<button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda">🗺️</button>
+
 <div id="map"></div><div id="toast" class="toast"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -284,7 +350,7 @@ function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,
 let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
 let garduData=[],notesData=[],distData=[],ghData=[],bwData=[];
 let distLayer,notesLayer,garduLayer,ghLayer,bwLayer;
-let showDist=true,showGH=true,showBW=true;
+let showDist=true,showGH=true,showBW=true,showPulse=true,legendOpen=true;
 let notesError=false,distError=false,ghError=false,bwError=false,giError=false,usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
@@ -311,6 +377,31 @@ function toggleSidebar(){
   document.getElementById('panel').classList.toggle('collapsed',!sidebarOpen);
   refreshHandleIcon();
   localStorage.setItem('denah_sidebar',sidebarOpen?'open':'closed');
+}
+
+// ✅ BARU: toggle legenda
+function toggleLegend(){
+  legendOpen=!legendOpen;
+  document.getElementById('legend').classList.toggle('collapsed',!legendOpen);
+  document.getElementById('legendOpenBtn').classList.toggle('show',!legendOpen);
+  localStorage.setItem('denah_legend',legendOpen?'open':'closed');
+}
+
+// ✅ BARU: toggle batas wilayah
+function toggleBWLayer(on){
+  showBW=!!on;
+  if(bwLayer){
+    if(showBW) map.addLayer(bwLayer); else map.removeLayer(bwLayer);
+  }
+  showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
+}
+
+// ✅ BARU: toggle animasi pulse
+function togglePulseAnim(on){
+  showPulse=!!on;
+  document.body.classList.toggle('no-pulse',!showPulse);
+  localStorage.setItem('denah_pulse',showPulse?'on':'off');
+  showToast(showPulse?'Animasi pulse aktif':'Animasi pulse mati',2000);
 }
 
 function applyStyleClass(key){
@@ -359,7 +450,6 @@ function normGI(r){
     alamat:String(pick(o,['alamat','address'])||'').trim() };
 }
 
-// ✅ BARU: normalisasi Gardu Hubung
 function normGH(r){
   const o=lower(r);
   let lat=validLat(pick(o,['latitude','lat','y'])), lng=validLng(pick(o,['longitude','lng','lon','x']));
@@ -381,16 +471,14 @@ function normGH(r){
   };
 }
 
-// ✅ BARU: normalisasi Batas Wilayah (polygon)
+// ✅ BARU: normalisasi Batas Wilayah — support polygon & titik
 function normBW(r){
   const o=lower(r);
-  // Deteksi format: bisa satu baris = satu titik (lat,lng) atau satu baris = satu polygon (array koordinat)
   const lat=validLat(pick(o,['latitude','lat','y']));
   const lng=validLng(pick(o,['longitude','lng','lon','x']));
   const nama=String(pick(o,['nama','name','nama wilayah','wilayah','area','kawasan'])||'').trim();
-  // Coba ambil koordinat dari kolom "koordinat"/"polygon"/"geometry" (format: "lat1,lng1;lat2,lng2;...")
-  const rawCoords=String(pick(o,['koordinat','polygon','geometry','coords','coordinates'])||'').trim();
-  return { nama, lat, lng, rawCoords, o };
+  const rawCoords=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik'])||'').trim();
+  return { nama:nama||'Batas Wilayah', lat, lng, rawCoords, o };
 }
 
 function normDist(r){
@@ -457,14 +545,30 @@ function buildGIListFromDist(){
   garduData=garduData.concat(add);
 }
 
+// ✅ BARU: parse koordinat polygon dari berbagai format
+function parsePolygonCoords(row){
+  const o=row.o||row;
+  const raw=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik'])||'').trim();
+  if(raw){
+    const pairs=raw.split(/[;\n]+/);
+    const pts=[];
+    pairs.forEach(p=>{
+      const nums=p.replace(/[\[\]\(\)]/g,'').split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n));
+      if(nums.length>=2) pts.push([nums[0],nums[1]]);
+    });
+    if(pts.length>=3) return pts;
+  }
+  return null;
+}
+
 async function loadData(){
   setProgress('Menghubungi server data...');
   notesError=false; distError=false; ghError=false; bwError=false; giError=false;
   const [n,d,gh,bw,gi]=await Promise.allSettled([
     fetchJson(APPS_SCRIPT_URL+'notes'),
     fetchJson(APPS_SCRIPT_URL+'distribusi'),
-    fetchJson(APPS_SCRIPT_URL+'garduhubung'),   // ✅ BARU
-    fetchJson(APPS_SCRIPT_URL+'bataswilayah'),  // ✅ BARU
+    fetchJson(APPS_SCRIPT_URL+'garduhubung'),
+    fetchJson(APPS_SCRIPT_URL+'bataswilayah'),
     fetchJson(APPS_SCRIPT_URL+'garduinduk')
   ]);
 
@@ -536,7 +640,6 @@ function createNoteIcon(status,dx,dy){ dx=dx||0;dy=dy||0; const c=(STATUS[status
 function fmtTs(ts){ if(!ts) return '-'; try{ return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '-'; } }
 function row(icon,label,value){ return '<div class="popup-row"><span class="popup-label">'+ico(icon,13)+label+'</span><span class="popup-value">'+value+'</span></div>'; }
 
-// ✅ BARU: popup Gardu Hubung
 function createGHPopup(g){
   const chips=[];
   if(g.jenisPelayanan) chips.push('<span class="chip gh">'+esc(g.jenisPelayanan)+'</span>');
@@ -598,13 +701,13 @@ function createNotePopup(n){
     +row('clock','Waktu',esc(fmtTs(n.ts)))+'</div>';
 }
 
-// ✅ BARU: popup Batas Wilayah
+// ✅ BARU: popup batas wilayah
 function createBWPopup(name, points){
   const area=points?points.length+' titik koordinat':'';
-  return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:var(--bw-stroke)">'+ico('map',20)+'</div>'
+  return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:var(--bw-color)">'+ico('map',20)+'</div>'
     +'<div><div class="popup-title">'+esc(name||'Batas Wilayah Menteng')+'</div><div class="popup-subtitle">Area Pelayanan PLN UP2D</div></div></div>'
     +(area?row('info','Titik Polygon',area):'')
-    +'<div class="popup-row popup-sep"><span class="popup-label">'+ico('info',13)+'Info</span><span class="popup-value" style="text-align:left;font-size:11px">Klik area untuk melihat detail batas wilayah pelayanan.</span></div></div>';
+    +'<div class="popup-row popup-sep"><span class="popup-label">'+ico('info',13)+'Info</span><span class="popup-value" style="text-align:left;font-size:11px">Batas wilayah pelayanan PLN UP2D Menteng.</span></div></div>';
 }
 
 function baseNotes(){
@@ -619,25 +722,6 @@ function baseNotes(){
   });
 }
 
-// ✅ BARU: parse koordinat polygon dari berbagai format
-function parsePolygonCoords(row){
-  const o=row.o||row;
-  // Coba ambil dari kolom 'koordinat'/'polygon'/'geometry'/'coords'
-  const raw=String(pick(o,['koordinat','polygon','geometry','coords','coordinates','titik'])||'').trim();
-  if(raw){
-    // Format: "lat1,lng1;lat2,lng2;..." atau "[lat1,lng1],[lat2,lng2],..."
-    const pairs=raw.split(/[;\n]+/);
-    const pts=[];
-    pairs.forEach(p=>{
-      const nums=p.replace(/[\[\]\(\)]/g,'').split(',').map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n));
-      if(nums.length>=2) pts.push([nums[0],nums[1]]);
-    });
-    if(pts.length>=3) return pts;
-  }
-  // Fallback: jika hanya 1 titik, return null (bukan polygon)
-  return null;
-}
-
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers();
   ghLayer.clearLayers(); bwLayer.clearLayers();
@@ -650,7 +734,6 @@ function renderMarkers(){
   document.getElementById('countDone').textContent=cnt.done;
   const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
 
-  // Gardu Induk
   garduData.forEach(g=>{
     if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
     if(q){ const selfMatch=(g.nama+' '+g.kode).toLowerCase().includes(q); if(!selfMatch&&!visible.some(n=>n._gi===g)) return; }
@@ -660,7 +743,6 @@ function renderMarkers(){
     garduLayer.addLayer(m);
   });
 
-  // Gardu Distribusi
   let distShown=0;
   if(showDist){
     distData.forEach(d=>{
@@ -674,7 +756,6 @@ function renderMarkers(){
   }
   document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
 
-  // ✅ BARU: Gardu Hubung
   let ghShown=0;
   if(showGH){
     ghData.forEach(g=>{
@@ -688,9 +769,8 @@ function renderMarkers(){
   }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
 
-  // ✅ BARU: Batas Wilayah (polygon)
+  // ✅ BARU: render batas wilayah sebagai GARIS PUTUS-PUTUS BERGERAK
   if(showBW && bwData.length){
-    // Kelompokkan berdasarkan nama wilayah (jika ada)
     const polygons=new Map();
     bwData.forEach(b=>{
       const pts=parsePolygonCoords(b);
@@ -699,11 +779,10 @@ function renderMarkers(){
       if(!polygons.has(name)) polygons.set(name,[]);
       polygons.get(name).push(...pts);
     });
-    // Jika tidak ada polygon valid, coba buat dari titik-titik (convex hull sederhana)
+    // Fallback: convex hull sederhana dari titik-titik
     if(polygons.size===0 && bwData.length>=3){
       const allPts=bwData.filter(b=>b.lat!=null&&b.lng!=null).map(b=>[b.lat,b.lng]);
       if(allPts.length>=3){
-        // Urutkan berdasarkan sudut dari centroid untuk membuat polygon yang masuk akal
         const cx=allPts.reduce((s,p)=>s+p[0],0)/allPts.length;
         const cy=allPts.reduce((s,p)=>s+p[1],0)/allPts.length;
         allPts.sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));
@@ -711,17 +790,21 @@ function renderMarkers(){
       }
     }
     polygons.forEach((pts,name)=>{
-      const poly=L.polygon(pts,{
-        color:'var(--bw-stroke)', weight:2, opacity:0.8,
-        fillColor:'var(--bw-fill)', fillOpacity:0.25,
-        dashArray:'6,4'
+      // Tutup polygon: tambah titik pertama di akhir
+      const closed=[...pts, pts[0]];
+      const poly=L.polyline(closed,{
+        color:'#14a2ba',
+        weight:2.5,
+        opacity:0.9,
+        dashArray:'12, 8',
+        className:'bw-animated',
+        fill:false
       }).addTo(bwLayer);
-      poly.bindPopup(createBWPopup(name,pts),{className:'custom-popup',maxWidth:320});
+      poly.bindPopup(createBWPopup(name,closed),{className:'custom-popup',maxWidth:320});
       poly.bindTooltip(esc(name),{sticky:true,direction:'top'});
     });
   }
 
-  // Catatan
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
     if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -745,13 +828,11 @@ function addNoteMarker(n,lat,lng,dx,dy){
   notesLayer.addLayer(m);
 }
 
-// ✅ BARU: toggle lapisan
 function toggleLayer(layer){
   if(layer==='dist'){ showDist=!showDist; document.getElementById('btnDist').classList.toggle('active',showDist); }
   else if(layer==='gh'){ showGH=!showGH; document.getElementById('btnGH').classList.toggle('active',showGH); }
-  else if(layer==='bw'){ showBW=!showBW; document.getElementById('btnBW').classList.toggle('active',showBW); }
   renderMarkers();
-  showToast((layer==='dist'?'Gardu distribusi':layer==='gh'?'Gardu hubung':'Batas wilayah')+(layer==='dist'?showDist? ' ditampilkan':' disembunyikan':layer==='gh'?showGH?' ditampilkan':' disembunyikan':showBW?' ditampilkan':' disembunyikan'),2000);
+  showToast((layer==='dist'?'Gardu distribusi':layer==='gh'?'Gardu hubung':'')+(layer==='dist'?showDist?' ditampilkan':' disembunyikan':showGH?' ditampilkan':' disembunyikan'),2000);
 }
 
 function updateNotice(unplaced){
@@ -763,7 +844,7 @@ function updateNotice(unplaced){
   else if(giSource==='default') html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Posisi GI memakai data bawaan.</div>';
   if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat.</div>';
   if(ghError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu Hubung gagal dimuat. Pastikan Apps Script punya <b>action=garduhubung</b> (sheet "Gardu Hubung") lalu deploy Versi Baru.</div>';
-  if(bwError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Batas Wilayah gagal dimuat. Pastikan Apps Script punya <b>action=bataswilayah</b> (sheet "Batas Wilayah Menteng") lalu deploy Versi Baru.</div>';
+  if(bwError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Batas Wilayah gagal dimuat. Pastikan Apps Script punya <b>action=bataswilayah</b> (sheet "Batas") lalu deploy Versi Baru.</div>';
   el.innerHTML=html; el.classList.toggle('show',!!html);
 }
 function retryLoad(){ document.getElementById('loading').style.display='block'; loadData(); }
@@ -810,13 +891,24 @@ window.addEventListener('DOMContentLoaded',()=>{
   map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
   L.control.zoom({position:'topright'}).addTo(map);
   distLayer=L.layerGroup().addTo(map);
-  ghLayer=L.layerGroup().addTo(map);      // ✅ BARU
-  bwLayer=L.layerGroup().addTo(map);      // ✅ BARU
+  ghLayer=L.layerGroup().addTo(map);
+  bwLayer=L.layerGroup().addTo(map);
   garduLayer=L.layerGroup().addTo(map);
   notesLayer=L.layerGroup().addTo(map);
   const saved=localStorage.getItem('denah_style');
   setMapStyle(STYLES[saved]?saved:'google');
   applyTheme(localStorage.getItem('denah_theme')==='dark');
+  // ✅ Restore state dari localStorage
+  if(localStorage.getItem('denah_pulse')==='off'){
+    showPulse=false;
+    document.body.classList.add('no-pulse');
+    const cb=document.getElementById('togglePulse'); if(cb) cb.checked=false;
+  }
+  if(localStorage.getItem('denah_legend')==='closed'){
+    legendOpen=false;
+    document.getElementById('legend').classList.add('collapsed');
+    document.getElementById('legendOpenBtn').classList.add('show');
+  }
   refreshHandleIcon();
   if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
   setProgress('Memuat data...'); loadData();
