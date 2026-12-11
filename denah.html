@@ -44,7 +44,7 @@
     @keyframes sktmFlow{ to{ stroke-dashoffset: -28; } }
     path.sktm-flow{ animation: sktmFlow 1.1s linear infinite; stroke-linecap: round; }
 
-    /* ===== MATIKAN PULSE ===== */
+    /* ===== MATIKAN PULSE TERPISAH ===== */
     body.no-pulse-gi .gi-wrap::after{ display:none !important; }
     body.no-pulse-gh .gh-wrap::after{ display:none !important; }
     body.no-pulse-note .note-wrap::after{ display:none !important; }
@@ -252,7 +252,7 @@
 <div class="panel" id="panel">
   <div class="sidebar" id="sidebar">
     <div class="filter-group"><h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
-      <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, penyulang..."></div></div>
+      <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, penyulang, SKTM..."></div></div>
     <div class="filter-group"><h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
       <div class="status-filters">
         <button class="status-btn active" data-filter="all" onclick="setFilter('all')"><span class="status-dot all"></span>Semua Catatan<span class="count-badge" id="countAll">0</span></button>
@@ -303,7 +303,9 @@
     <span class="tok tok-gh"><input type="checkbox" id="togglePulseGH" checked onchange="togglePulseGH(this.checked)"><span class="tok-track"><span class="tok-thumb"></span></span></span>
   </label>
 </div>
+
 <button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda">🗺️</button>
+
 <div id="map"></div>
 <div id="toast" class="toast"></div>
 
@@ -375,6 +377,7 @@ function applyTheme(dark){
   localStorage.setItem('denah_theme',dark?'dark':'light');
 }
 function toggleTheme(){ applyTheme(!isDark); }
+
 function refreshHandleIcon(){
   const h=document.getElementById('sidebarHandle');
   const ic=isMobile()?(sidebarOpen?'chev-down':'chev-up'):(sidebarOpen?'chev-left':'chev-right');
@@ -410,7 +413,7 @@ function setMapStyle(key){
 }
 function changeMapStyle(key){ setMapStyle(key); }
 
-/* ================= DATA ================= */
+/* ================= DATA NORMALIZATION ================= */
 function lower(r){ const o={}; Object.keys(r||{}).forEach(k=>{ o[String(k).toLowerCase().trim()]=r[k]; }); return o; }
 function parseNum(v){ if(v==null) return null; if(typeof v==='number') return isFinite(v)?v:null; let s=String(v).trim().replace(/\s/g,''); if(!s) return null; if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isFinite(n)?n:null; }
 function validLat(v){ const n=parseNum(v); return n!=null&&n>=-90&&n<=90 ? n : null; }
@@ -473,8 +476,7 @@ function normNote(r){
     lat:validLat(o['latitude']!=null?o['latitude']:o['lat']), lng:validLng(o['longitude']!=null?o['longitude']:(o['lng']!=null?o['lng']:o['lon'])) };
 }
 
-// ✅ BARU: parse baris SKTM. Karena header kolom bisa terpotong ("descriptio"),
-// kita scan SEMUA kolom untuk nilai yang diawali "SKTM".
+// ✅ Parse baris SKTM (dari gabungan SKTM_001/002/003)
 function normSKTM(r){
   const o=lower(r);
   let code='';
@@ -485,10 +487,11 @@ function normSKTM(r){
   const a=toks[1], b=toks[2];
   let desc='';
   Object.keys(o).forEach(k=>{ const v=String(o[k]||'').trim(); if(v && v!==code && /deskripsi|<br>/i.test(v)) desc=v.replace(/<br\s*\/?>/gi,' ').replace(/deskripsi\s*:\s*/i,'').trim(); });
-  return { code, a, b, desc };
+  const src=String(r._sumber || o['_sumber'] || '').trim();
+  return { code, a, b, desc, src };
 }
 
-// ✅ BARU: selesaikan koordinat satu token (KN21 / GH276 / MG16A / BULETIN)
+// ✅ Resolve koordinat satu token (coba GD → GH → GI → Penyulang)
 function resolveEndpoint(token){
   if(!token) return null;
   const tu=String(token).trim().toUpperCase();
@@ -526,11 +529,13 @@ function matchGI(n){
   if(!g&&k.length>=5) g=garduData.find(x=>{const a=giKey(x.nama); return a.length>=5&&(a.includes(k)||k.includes(a));});
   return g||null;
 }
+
 async function fetchJson(url){
   let to; const timeout=new Promise((_,rej)=>{ to=setTimeout(()=>rej(new Error('Timeout')),25000); });
   try{ const r=await Promise.race([fetch(url),timeout]); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
   finally{ clearTimeout(to); }
 }
+
 function buildGIListFromDist(){
   if(!distData.length) return;
   const agg=new Map();
@@ -585,7 +590,7 @@ function renderBatasWilayah(gj){
 function selectBW(layer){ clearBW(); activeBW=layer; layer.setStyle(bwStyleActive()); if(layer._path) layer._path.classList.add('bw-train'); map.fitBounds(layer.getBounds(),{padding:[40,40],maxZoom:16}); }
 function clearBW(){ if(activeBW){ activeBW.setStyle(bwStyle()); if(activeBW._path) activeBW._path.classList.remove('bw-train'); activeBW=null; } }
 
-/* ================= ✅ BARU: KABEL SKTM ================= */
+/* ================= KABEL SKTM ================= */
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
@@ -599,7 +604,7 @@ function renderSKTM(){
       color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true
     });
     line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
-    line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:320});
+    line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
     sktmLayer.addLayer(line);
     drawn++;
   });
@@ -610,6 +615,7 @@ function renderSKTM(){
 function sktmPopup(s,p1,p2){
   return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:#F97316">'+ico('bolt',20)+'</div>'
     +'<div><div class="popup-title">Kabel SKTM</div><div class="popup-subtitle">'+esc(s.a)+' ↔ '+esc(s.b)+'</div></div></div>'
+    +(s.src?row('info','Sumber',esc(s.src)):'')
     +row('pin','Ujung A',esc(s.a)+' <span class="chip sktm">'+p1.kind+'</span>')
     +row('pin','Ujung B',esc(s.b)+' <span class="chip sktm">'+p2.kind+'</span>')
     +(s.desc?'<div class="popup-row popup-sep col"><span class="popup-label">'+ico('doc',13)+'Deskripsi</span><span class="popup-value">'+esc(s.desc)+'</span></div>':'')
@@ -671,6 +677,7 @@ async function loadData(){
   if(sktmData.length) msgs.push('✓ '+sktmData.length+' SKTM');
   if(msgs.length) showToast(msgs.join(' • '),4000);
 }
+
 function getDefaultGarduData(){
   return [{kode:'GI-MNT',nama:'GI Menteng',lat:-6.1944,lng:106.8229,kapasitas:'60',status:'Aktif',area:'Menteng, Gambir',penyulang:'12',alamat:''},
     {kode:'GI-GMB',nama:'GI Gambir Lama',lat:-6.1754,lng:106.8272,kapasitas:'40',status:'Aktif',area:'Gambir, Cideng',penyulang:'8',alamat:''},
@@ -689,6 +696,7 @@ function createGHIcon(){ return L.divIcon({className:'',html:'<div class="gh-wra
 function createNoteIcon(status,dx,dy){ dx=dx||0;dy=dy||0; const c=(STATUS[status]||STATUS.open).color; return L.divIcon({className:'',html:'<div class="note-wrap" style="--c:'+c+'"><div class="note-dot"></div></div>',iconSize:[24,24],iconAnchor:[12-dx,12-dy],popupAnchor:[dx,dy-12]}); }
 function fmtTs(ts){ if(!ts) return '-'; try{ return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '-'; } }
 function row(icon,label,value){ return '<div class="popup-row"><span class="popup-label">'+ico(icon,13)+label+'</span><span class="popup-value">'+value+'</span></div>'; }
+
 function createGHPopup(g){
   const chips=[];
   if(g.jenisPelayanan) chips.push('<span class="chip gh">'+esc(g.jenisPelayanan)+'</span>');
@@ -756,6 +764,7 @@ function baseNotes(){
     return true;
   });
 }
+
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
   const q=currentSearch.trim().toLowerCase();
@@ -766,6 +775,7 @@ function renderMarkers(){
   document.getElementById('countProgress').textContent=cnt.progress;
   document.getElementById('countDone').textContent=cnt.done;
   const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
+
   garduData.forEach(g=>{
     if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
     if(q){ const selfMatch=(g.nama+' '+g.kode).toLowerCase().includes(q); if(!selfMatch&&!visible.some(n=>n._gi===g)) return; }
@@ -774,6 +784,7 @@ function renderMarkers(){
     m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-16]});
     garduLayer.addLayer(m);
   });
+
   let distShown=0;
   if(showDist){ distData.forEach(d=>{
       if(currentGarduFilter&&giKey(d.gi)!==giKey(currentGarduFilter)) return;
@@ -784,6 +795,7 @@ function renderMarkers(){
       distLayer.addLayer(m); distShown++;
     }); }
   document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
+
   let ghShown=0;
   if(showGH){ ghData.forEach(g=>{
       if(currentGarduFilter&&giKey(g.gi)!==giKey(currentGarduFilter)) return;
@@ -794,6 +806,7 @@ function renderMarkers(){
       ghLayer.addLayer(m); ghShown++;
     }); }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
+
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
     if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -807,12 +820,14 @@ function renderMarkers(){
     }); });
   updateNotice(unplaced);
 }
+
 function addNoteMarker(n,lat,lng,dx,dy){
   const m=L.marker([lat,lng],{icon:createNoteIcon(n.status,dx,dy),zIndexOffset:500});
   m.bindPopup(createNotePopup(n),{className:'custom-popup',maxWidth:320});
   m.bindTooltip(esc([n.kode,n.gardu].filter(Boolean).join(' • ')||'Catatan'),{direction:'top',offset:[dx,dy-14]});
   notesLayer.addLayer(m);
 }
+
 function toggleLayer(layer){
   if(layer==='dist'){ showDist=!showDist; document.getElementById('btnDist').classList.toggle('active',showDist); }
   else if(layer==='gh'){ showGH=!showGH; document.getElementById('btnGH').classList.toggle('active',showGH); }
@@ -829,6 +844,7 @@ function toggleLayer(layer){
   }
   renderMarkers();
 }
+
 function updateNotice(unplaced){
   const el=document.getElementById('notice'); let html='';
   if(notesError) html+='<div>'+ico('warn',14)+'</div><div>Catatan gagal dimuat.<br><button onclick="retryLoad()">Coba lagi</button></div>';
@@ -838,12 +854,13 @@ function updateNotice(unplaced){
   else if(giSource==='default') html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Posisi GI memakai data bawaan.</div>';
   if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat.</div>';
   if(ghError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu Hubung gagal dimuat.</div>';
-  if(sktmError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Sheet <b>SKTM_001</b> gagal dimuat. Pastikan Apps Script punya <b>action=sktm</b> lalu deploy Versi Baru.</div>';
+  if(sktmError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Sheet SKTM gagal dimuat. Pastikan Apps Script punya <b>action=sktm</b> lalu deploy Versi Baru.</div>';
   else if(sktmUnresolved>0) html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>'+sktmUnresolved+' kabel SKTM tidak digambar karena ujungnya tidak dikenali di data gardu.</div>';
   if(bwError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>File <b>geojson/Batas_Wilayah_Menteng.geojson</b> tidak ditemukan.</div>';
   el.innerHTML=html; el.classList.toggle('show',!!html);
 }
 function retryLoad(){ document.getElementById('loading').style.display='block'; loadData(); }
+
 function fitToData(){
   const pts=garduData.map(g=>[g.lat,g.lng]);
   distData.forEach(d=>pts.push([d.lat,d.lng]));
@@ -853,6 +870,7 @@ function fitToData(){
   if(pts.length===1) map.setView(pts[0],15);
   else map.fitBounds(L.latLngBounds(pts),{padding:[90,90],maxZoom:15});
 }
+
 function setFilter(f){ currentFilter=f; document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f)); renderMarkers(); }
 function applyFilters(){
   currentGarduFilter=document.getElementById('garduFilter').value; renderMarkers(); renderSKTM();
@@ -887,7 +905,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   L.control.zoom({position:'topright'}).addTo(map);
   distLayer=L.layerGroup().addTo(map);
   ghLayer=L.layerGroup().addTo(map);
-  sktmLayer=L.layerGroup().addTo(map);   // ✅ kabel SKTM
+  sktmLayer=L.layerGroup().addTo(map);
   bwLayer=L.layerGroup();
   garduLayer=L.layerGroup().addTo(map);
   notesLayer=L.layerGroup().addTo(map);
