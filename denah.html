@@ -35,13 +35,14 @@
     #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
     #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
 
-    /* ===== ANIMASI GARIS BATAS WILAYAH ===== */
-    @keyframes bw-dash{ to{ stroke-dashoffset: -40; } }
-    .bw-animated path{
-      animation: bw-dash 1.5s linear infinite;
+    /* ===== EFEK KERETA API: garis putus-putus melaju ===== */
+    @keyframes bwTrain{ to{ stroke-dashoffset: -48; } }
+    path.bw-train{
+      animation: bwTrain .9s linear infinite;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
+
     /* ===== MATIKAN PULSE TERPISAH ===== */
     body.no-pulse-gi .gi-wrap::after{ display:none !important; }
     body.no-pulse-gh .gh-wrap::after{ display:none !important; }
@@ -337,7 +338,6 @@
 /* ================= KONFIGURASI ================= */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
 
-// ✅ BARU: kandidat URL file GeoJSON (same-origin dulu, fallback ke raw GitHub)
 const BW_GEOJSON_CANDIDATES = [
   './geojson/Batas_Wilayah_Menteng.geojson',
   'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Batas_Wilayah_Menteng.geojson'
@@ -385,8 +385,9 @@ function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,
 /* ================= STATE ================= */
 let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
 let garduData=[],notesData=[],distData=[],ghData=[];
-let distLayer,notesLayer,garduLayer,ghLayer,bwLayer;   // ✅ bwLayer kini L.geoJSON
+let distLayer,notesLayer,garduLayer,ghLayer,bwLayer;
 let showDist=true,showGH=true,showBW=true,showPulseGI=true,showPulseGH=true,legendOpen=true;
+let activeBW=null;   // ✅ kelurahan yang sedang aktif (efek kereta)
 
 let notesError=false,distError=false,ghError=false,bwError=false,giError=false,usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
@@ -432,7 +433,6 @@ function togglePulseGH(on){
   localStorage.setItem('denah_pulse_gh',showPulseGH?'on':'off');
 }
 
-/* ================= GAYA PETA ================= */
 function applyStyleClass(key){
   const c=document.getElementById('map').classList;
   Object.keys(STYLES).forEach(k=>c.remove('map-style-'+k));
@@ -566,7 +566,7 @@ function buildGIListFromDist(){
 }
 
 /* =====================================================================
-   ✅ BARU: LOAD BATAS WILAYAH DARI FILE GEOJSON
+   BATAS WILAYAH DARI GEOJSON
    ===================================================================== */
 async function loadBatasWilayah(){
   setProgress('Memuat batas wilayah (GeoJSON)...');
@@ -590,31 +590,20 @@ async function loadBatasWilayah(){
   updateNotice();
 }
 
-// Styling polygon kuning + animasi dash
+// ✅ Gaya default: garis kuning SOLID, diam
 function bwStyle(){
-  return {
-    color:'#EAB308',
-    weight:2,
-    opacity:0.9,
-    fillColor:'#FDE047',
-    fillOpacity:0.28,
-    dashArray:'10, 6',
-    className:'bw-animated'
-  };
+  return { color:'#EAB308', weight:2, opacity:.85, fillColor:'#FDE047', fillOpacity:.2 };
 }
+// Gaya hover
 function bwStyleHover(){
-  return {
-    color:'#CA8A04',
-    weight:3,
-    opacity:1,
-    fillColor:'#FDE047',
-    fillOpacity:0.45,
-    dashArray:'10, 6',
-    className:'bw-animated'
-  };
+  return { color:'#CA8A04', weight:3, opacity:1, fillColor:'#FDE047', fillOpacity:.34 };
+}
+// ✅ Gaya aktif: garis PUTUS-PUTUS yang bergerak (efek kereta)
+function bwStyleActive(){
+  return { color:'#FDE047', weight:4, opacity:1, fillColor:'#FDE047', fillOpacity:.35, dashArray:'20 28' };
 }
 
-// Popup per kelurahan
+// ✅ Popup kelurahan (teks "Batas wilayah administrasi..." DIHAPUS)
 function bwPopup(feature){
   const p=feature.properties||{};
   const nama=p.nama||p.kel_desa||p.ori_name||'Kelurahan';
@@ -629,20 +618,20 @@ function bwPopup(feature){
     +(kota?row('pin','Kab/Kota',esc(kota)):'')
     +(prov?row('info','Provinsi',esc(prov)):'')
     +(kode?row('chip','Kode Kemendagri',esc(kode)):'')
-    +'<div class="popup-row popup-sep"><span class="popup-label">'+ico('info',13)+'Info</span><span class="popup-value" style="text-align:left;font-size:11px">Batas wilayah administrasi (sumber: GeoJSON Kemendagri).</span></div></div>';
+    +'</div>';
 }
 
 function renderBatasWilayah(gj){
-  // Hapus layer lama jika ada
   if(bwLayer){ map.removeLayer(bwLayer); }
+  activeBW=null;
   bwLayer=L.geoJSON(gj,{
     style:bwStyle,
     onEachFeature:function(feature,layer){
       layer.bindPopup(bwPopup(feature),{className:'custom-popup',maxWidth:340});
       layer.on({
-        mouseover:function(e){ e.target.setStyle(bwStyleHover()); },
-        mouseout:function(e){ bwLayer.resetStyle(e.target); },
-        click:function(e){ map.fitBounds(e.target.getBounds(),{padding:[40,40],maxZoom:16}); }
+        mouseover:function(e){ if(e.target!==activeBW) e.target.setStyle(bwStyleHover()); },
+        mouseout:function(e){ if(e.target!==activeBW) bwLayer.resetStyle(e.target); },
+        click:function(e){ L.DomEvent.stopPropagation(e); selectBW(e.target); }
       });
     }
   });
@@ -650,6 +639,23 @@ function renderBatasWilayah(gj){
   const n=(gj.features||[]).length;
   document.getElementById('countBW').textContent=n;
   updateNotice();
+}
+
+// ✅ Aktifkan efek kereta pada satu kelurahan
+function selectBW(layer){
+  clearBW();
+  activeBW=layer;
+  layer.setStyle(bwStyleActive());
+  if(layer._path) layer._path.classList.add('bw-train');
+  map.fitBounds(layer.getBounds(),{padding:[40,40],maxZoom:16});
+}
+// ✅ Matikan efek kereta (kembali ke garis solid)
+function clearBW(){
+  if(activeBW){
+    activeBW.setStyle(bwStyle());
+    if(activeBW._path) activeBW._path.classList.remove('bw-train');
+    activeBW=null;
+  }
 }
 
 /* ================= LOAD DATA UTAMA ================= */
@@ -699,7 +705,7 @@ async function loadData(){
   fitToData();
   document.getElementById('loading').style.display='none';
 
-  // ✅ Muat GeoJSON batas wilayah secara paralel (tidak blocking)
+  // ✅ Muat GeoJSON batas wilayah secara paralel
   loadBatasWilayah();
 
   const msgs=[];
@@ -849,7 +855,6 @@ function renderMarkers(){
   }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
 
-  // Catatan
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
     if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -879,7 +884,7 @@ function toggleLayer(layer){
   else if(layer==='bw'){
     showBW=!showBW;
     document.getElementById('btnBW').classList.toggle('active',showBW);
-    if(bwLayer){ if(showBW) bwLayer.addTo(map); else map.removeLayer(bwLayer); }
+    if(bwLayer){ if(showBW) bwLayer.addTo(map); else { clearBW(); map.removeLayer(bwLayer); } }
     showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
     return;
   }
@@ -910,7 +915,6 @@ function fitToData(){
   else map.fitBounds(L.latLngBounds(pts),{padding:[90,90],maxZoom:15});
 }
 
-/* ================= FILTER ================= */
 function setFilter(f){ currentFilter=f; document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f)); renderMarkers(); }
 function applyFilters(){
   currentGarduFilter=document.getElementById('garduFilter').value; renderMarkers();
@@ -966,6 +970,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
   refreshHandleIcon();
   if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
+
+  // ✅ Klik area kosong peta = matikan efek kereta
+  map.on('click', function(){ clearBW(); });
+
   setProgress('Memuat data...'); loadData();
 });
 window.addEventListener('resize',()=>{ clearTimeout(window._rz); window._rz=setTimeout(refreshHandleIcon,200); });
