@@ -878,8 +878,21 @@ document.getElementById('searchInput').addEventListener('input',e=>{ currentSear
 
 window.addEventListener('DOMContentLoaded',()=>{
   hydrateIcons(); setProgress('Membuka peta...');
-  map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
+  map=L.map('map',{
+    center:DEFAULT_CENTER,
+    zoom:DEFAULT_ZOOM,
+    maxZoom:20,
+    minZoom:10,
+    zoomControl:false,
+    // Zoom roda mouse lebih halus & tidak loncat berlebihan
+    zoomSnap:0.25,           // izinkan zoom pecahan (15 → 15.25 → 15.5 ...)
+    zoomDelta:0.5,           // tombol +/- naik/turun 0.5 level
+    wheelPxPerZoomLevel:180, // default ~60: nilai lebih besar = putar roda lebih pelan/detail
+    wheelDebounceTime:20,    // respons lebih cepat tanpa delay terasa
+    scrollWheelZoom:'center' // zoom mengarah ke posisi kursor
+  });
   L.control.zoom({position:'topright'}).addTo(map);
+
   distLayer=L.layerGroup().addTo(map);
   ghLayer=L.layerGroup().addTo(map);
   bwLayer=L.layerGroup().addTo(map);
