@@ -36,15 +36,12 @@
     #map.map-style-neon .leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(1.2) saturate(1.7)}
     #map.map-style-print .leaflet-tile-pane{filter:invert(1) grayscale(.3) contrast(1.1)}
 
-    /* ===== EFEK KERETA API (batas wilayah aktif) ===== */
     @keyframes bwTrain{ to{ stroke-dashoffset: -48; } }
     path.bw-train{ animation: bwTrain .9s linear infinite; stroke-linecap: round; stroke-linejoin: round; }
 
-    /* ===== EFEK ALIRAN KABEL SKTM ===== */
     @keyframes sktmFlow{ to{ stroke-dashoffset: -28; } }
     path.sktm-flow{ animation: sktmFlow 1.1s linear infinite; stroke-linecap: round; }
 
-    /* ===== MATIKAN PULSE TERPISAH ===== */
     body.no-pulse-gi .gi-wrap::after{ display:none !important; }
     body.no-pulse-gh .gh-wrap::after{ display:none !important; }
     body.no-pulse-note .note-wrap::after{ display:none !important; }
@@ -126,7 +123,7 @@
 
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
       color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;
-      max-height:70vh;overflow-y:auto;min-width:220px;transition:opacity .25s, transform .25s}
+      max-height:70vh;overflow-y:auto;min-width:240px;transition:opacity .25s, transform .25s}
     .legend.collapsed{opacity:0;transform:translateY(20px);pointer-events:none}
     .legend-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
     .legend-header h4{font-size:11px;font-weight:700;color:var(--panel-sub);text-transform:uppercase;letter-spacing:.6px;margin:0}
@@ -167,6 +164,7 @@
     .tok input:checked + .tok-track .tok-thumb{transform:translateX(18px)}
     .tok input:focus-visible + .tok-track{box-shadow:0 0 0 3px rgba(20,162,186,.35)}
     .tok.tok-gh input:checked + .tok-track{background:var(--gh-color)}
+    .tok.tok-bw input:checked + .tok-track{background:var(--bw-color)}
 
     .legend-open-btn{position:absolute;bottom:30px;right:20px;z-index:1000;
       width:44px;height:44px;border-radius:50%;background:var(--panel-bg);color:var(--panel-text);
@@ -260,11 +258,11 @@
         <button class="status-btn" data-filter="progress" onclick="setFilter('progress')"><span class="status-dot progress"></span>Dalam Pengerjaan<span class="count-badge" id="countProgress">0</span></button>
         <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
       </div></div>
+    <!-- ✅ Batas Wilayah DIHAPUS dari sidebar, dipindah ke legenda -->
     <div class="filter-group"><h3><span data-ico="building" data-size="14"></span>Lapisan Peta</h3>
       <div class="status-filters">
         <button id="btnDist" class="status-btn active" onclick="toggleLayer('dist')"><span class="status-dot dist"></span>Gardu Distribusi<span class="count-badge" id="countDist">0</span></button>
         <button id="btnGH" class="status-btn active" onclick="toggleLayer('gh')"><span class="status-dot gh"></span>Gardu Hubung<span class="count-badge" id="countGH">0</span></button>
-        <button id="btnBW" class="status-btn active" onclick="toggleLayer('bw')"><span class="status-dot bw"></span>Batas Wilayah<span class="count-badge" id="countBW">0</span></button>
         <button id="btnSKTM" class="status-btn active" onclick="toggleLayer('sktm')"><span class="status-dot sktm"></span>Kabel SKTM<span class="count-badge" id="countSKTM">0</span></button>
       </div></div>
     <div class="filter-group"><h3><span data-ico="building" data-size="14"></span>Filter Gardu Induk</h3>
@@ -286,10 +284,20 @@
   <div class="legend-item"><div class="legend-icon dist"></div><span>Gardu Distribusi (warna per GI)</span></div>
   <div class="legend-item"><div class="legend-icon gh"></div><span>Gardu Hubung</span></div>
   <div class="legend-item"><div class="legend-icon sktm"></div><span>Kabel SKTM (penghubung)</span></div>
-  <div class="legend-item"><div class="legend-icon bw"></div><span>Batas Wilayah (per Kelurahan)</span></div>
   <div class="legend-item"><div class="legend-icon open"></div><span>Gangguan / Baru</span></div>
   <div class="legend-item"><div class="legend-icon progress"></div><span>Dalam Pengerjaan</span></div>
   <div class="legend-item"><div class="legend-icon done"></div><span>Selesai / Normal</span></div>
+
+  <div class="legend-divider"></div>
+  <div class="legend-section-title">Lapisan</div>
+  <!-- ✅ Batas Wilayah dipindah ke sini -->
+  <label class="legend-toggle" title="Tampilkan/sembunyikan batas wilayah" for="toggleBW">
+    <span class="legend-icon bw"></span>
+    <span class="toggle-label">Batas Wilayah<span class="toggle-sub">Klik kelurahan = garis bergerak</span></span>
+    <span class="count-badge" id="countBW">0</span>
+    <span class="tok tok-bw"><input type="checkbox" id="toggleBW" checked onchange="toggleBWLayer(this.checked)"><span class="tok-track"><span class="tok-thumb"></span></span></span>
+  </label>
+
   <div class="legend-divider"></div>
   <div class="legend-section-title">Pengaturan Pulse</div>
   <label class="legend-toggle" title="Pulse marker Gardu Induk" for="togglePulseGI">
@@ -398,6 +406,14 @@ function toggleLegend(){
 function togglePulseGI(on){ showPulseGI=!!on; document.body.classList.toggle('no-pulse-gi',!showPulseGI); localStorage.setItem('denah_pulse_gi',showPulseGI?'on':'off'); }
 function togglePulseGH(on){ showPulseGH=!!on; document.body.classList.toggle('no-pulse-gh',!showPulseGH); localStorage.setItem('denah_pulse_gh',showPulseGH?'on':'off'); }
 
+// ✅ BARU: toggle Batas Wilayah (dipakai oleh switch di legenda)
+function toggleBWLayer(on){
+  showBW=!!on;
+  localStorage.setItem('denah_bw',showBW?'on':'off');
+  if(bwLayer){ if(showBW) bwLayer.addTo(map); else { clearBW(); map.removeLayer(bwLayer); } }
+  showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
+}
+
 function applyStyleClass(key){ const c=document.getElementById('map').classList; Object.keys(STYLES).forEach(k=>c.remove('map-style-'+k)); c.add('map-style-'+key); }
 function setMapStyle(key){
   if(!STYLES[key]) key='google';
@@ -475,8 +491,6 @@ function normNote(r){
     status:normStatus(o['status']), ts,
     lat:validLat(o['latitude']!=null?o['latitude']:o['lat']), lng:validLng(o['longitude']!=null?o['longitude']:(o['lng']!=null?o['lng']:o['lon'])) };
 }
-
-// ✅ Parse baris SKTM (dari gabungan SKTM_001/002/003)
 function normSKTM(r){
   const o=lower(r);
   let code='';
@@ -491,18 +505,23 @@ function normSKTM(r){
   return { code, a, b, desc, src };
 }
 
-// ✅ Resolve koordinat satu token (coba GD → GH → GI → Penyulang)
+// ✅ Resolve ujung kabel. Ditambah normalisasi "ringan" (buang spasi & tanda baca)
+// untuk mengurangi kegagalan karena beda format.
 function resolveEndpoint(token){
   if(!token) return null;
-  const tu=String(token).trim().toUpperCase();
-  let g=distData.find(d=>(d.name||'').toUpperCase()===tu);
+  const raw=String(token).trim();
+  const tu=raw.toUpperCase();
+  const norm=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const nu=norm(raw);
+
+  let g=distData.find(d=>(d.name||'').toUpperCase()===tu) || distData.find(d=>norm(d.name||'')===nu);
   if(g) return {lat:g.lat,lng:g.lng,label:g.name,kind:'Gardu Distribusi'};
-  let h=ghData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu);
+  let h=ghData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu) || ghData.find(x=>norm(x.kode||'')===nu||norm(x.nama||'')===nu);
   if(h) return {lat:h.lat,lng:h.lng,label:h.nama,kind:'Gardu Hubung'};
-  let gi=garduData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu||('GI '+x.nama).toUpperCase()===tu);
+  let gi=garduData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu||('GI '+x.nama).toUpperCase()===tu) || garduData.find(x=>norm(x.kode||'')===nu||norm(x.nama||'')===nu);
   if(gi) return {lat:gi.lat,lng:gi.lng,label:gi.nama,kind:'Gardu Induk'};
-  let byPeny=distData.find(d=>(d.penyulang||'').toUpperCase()===tu)||ghData.find(x=>(x.penyulang||'').toUpperCase()===tu);
-  if(byPeny) return {lat:byPeny.lat,lng:byPeny.lng,label:'Penyulang '+token,kind:'Penyulang'};
+  let byPeny=distData.find(d=>(d.penyulang||'').toUpperCase()===tu||norm(d.penyulang||'')===nu)||ghData.find(x=>(x.penyulang||'').toUpperCase()===tu||norm(x.penyulang||'')===nu);
+  if(byPeny) return {lat:byPeny.lat,lng:byPeny.lng,label:'Penyulang '+raw,kind:'Penyulang'};
   return null;
 }
 
@@ -529,13 +548,11 @@ function matchGI(n){
   if(!g&&k.length>=5) g=garduData.find(x=>{const a=giKey(x.nama); return a.length>=5&&(a.includes(k)||k.includes(a));});
   return g||null;
 }
-
 async function fetchJson(url){
   let to; const timeout=new Promise((_,rej)=>{ to=setTimeout(()=>rej(new Error('Timeout')),25000); });
   try{ const r=await Promise.race([fetch(url),timeout]); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); }
   finally{ clearTimeout(to); }
 }
-
 function buildGIListFromDist(){
   if(!distData.length) return;
   const agg=new Map();
@@ -546,7 +563,7 @@ function buildGIListFromDist(){
   garduData=garduData.concat(add);
 }
 
-/* ================= BATAS WILAYAH (GeoJSON) ================= */
+/* ================= BATAS WILAYAH ================= */
 async function loadBatasWilayah(){
   setProgress('Memuat batas wilayah (GeoJSON)...');
   let lastErr=null;
@@ -584,6 +601,7 @@ function renderBatasWilayah(gj){
         click:function(e){ L.DomEvent.stopPropagation(e); selectBW(e.target); } });
     }});
   if(showBW) bwLayer.addTo(map);
+  const cb=document.getElementById('toggleBW'); if(cb) cb.checked=showBW;
   document.getElementById('countBW').textContent=(gj.features||[]).length;
   updateNotice();
 }
@@ -696,7 +714,6 @@ function createGHIcon(){ return L.divIcon({className:'',html:'<div class="gh-wra
 function createNoteIcon(status,dx,dy){ dx=dx||0;dy=dy||0; const c=(STATUS[status]||STATUS.open).color; return L.divIcon({className:'',html:'<div class="note-wrap" style="--c:'+c+'"><div class="note-dot"></div></div>',iconSize:[24,24],iconAnchor:[12-dx,12-dy],popupAnchor:[dx,dy-12]}); }
 function fmtTs(ts){ if(!ts) return '-'; try{ return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '-'; } }
 function row(icon,label,value){ return '<div class="popup-row"><span class="popup-label">'+ico(icon,13)+label+'</span><span class="popup-value">'+value+'</span></div>'; }
-
 function createGHPopup(g){
   const chips=[];
   if(g.jenisPelayanan) chips.push('<span class="chip gh">'+esc(g.jenisPelayanan)+'</span>');
@@ -764,7 +781,6 @@ function baseNotes(){
     return true;
   });
 }
-
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
   const q=currentSearch.trim().toLowerCase();
@@ -775,7 +791,6 @@ function renderMarkers(){
   document.getElementById('countProgress').textContent=cnt.progress;
   document.getElementById('countDone').textContent=cnt.done;
   const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
-
   garduData.forEach(g=>{
     if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
     if(q){ const selfMatch=(g.nama+' '+g.kode).toLowerCase().includes(q); if(!selfMatch&&!visible.some(n=>n._gi===g)) return; }
@@ -784,7 +799,6 @@ function renderMarkers(){
     m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-16]});
     garduLayer.addLayer(m);
   });
-
   let distShown=0;
   if(showDist){ distData.forEach(d=>{
       if(currentGarduFilter&&giKey(d.gi)!==giKey(currentGarduFilter)) return;
@@ -795,7 +809,6 @@ function renderMarkers(){
       distLayer.addLayer(m); distShown++;
     }); }
   document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
-
   let ghShown=0;
   if(showGH){ ghData.forEach(g=>{
       if(currentGarduFilter&&giKey(g.gi)!==giKey(currentGarduFilter)) return;
@@ -806,7 +819,6 @@ function renderMarkers(){
       ghLayer.addLayer(m); ghShown++;
     }); }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
-
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
     if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -820,31 +832,23 @@ function renderMarkers(){
     }); });
   updateNotice(unplaced);
 }
-
 function addNoteMarker(n,lat,lng,dx,dy){
   const m=L.marker([lat,lng],{icon:createNoteIcon(n.status,dx,dy),zIndexOffset:500});
   m.bindPopup(createNotePopup(n),{className:'custom-popup',maxWidth:320});
   m.bindTooltip(esc([n.kode,n.gardu].filter(Boolean).join(' • ')||'Catatan'),{direction:'top',offset:[dx,dy-14]});
   notesLayer.addLayer(m);
 }
-
 function toggleLayer(layer){
   if(layer==='dist'){ showDist=!showDist; document.getElementById('btnDist').classList.toggle('active',showDist); }
   else if(layer==='gh'){ showGH=!showGH; document.getElementById('btnGH').classList.toggle('active',showGH); }
-  else if(layer==='bw'){
-    showBW=!showBW; document.getElementById('btnBW').classList.toggle('active',showBW);
-    if(bwLayer){ if(showBW) bwLayer.addTo(map); else { clearBW(); map.removeLayer(bwLayer); } }
-    showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000); return;
-  }
   else if(layer==='sktm'){
-    showSKTM=!showSKTM; document.getElementById('btnSKTM').classList.toggle('active',showSKTM);
+    showSKTM=!showSKTM; const b=document.getElementById('btnSKTM'); if(b) b.classList.toggle('active',showSKTM);
     if(sktmLayer){ if(showSKTM) sktmLayer.addTo(map); else map.removeLayer(sktmLayer); }
     renderSKTM();
     showToast(showSKTM?'Kabel SKTM ditampilkan':'Kabel SKTM disembunyikan',2000); return;
   }
   renderMarkers();
 }
-
 function updateNotice(unplaced){
   const el=document.getElementById('notice'); let html='';
   if(notesError) html+='<div>'+ico('warn',14)+'</div><div>Catatan gagal dimuat.<br><button onclick="retryLoad()">Coba lagi</button></div>';
@@ -860,7 +864,6 @@ function updateNotice(unplaced){
   el.innerHTML=html; el.classList.toggle('show',!!html);
 }
 function retryLoad(){ document.getElementById('loading').style.display='block'; loadData(); }
-
 function fitToData(){
   const pts=garduData.map(g=>[g.lat,g.lng]);
   distData.forEach(d=>pts.push([d.lat,d.lng]));
@@ -870,7 +873,6 @@ function fitToData(){
   if(pts.length===1) map.setView(pts[0],15);
   else map.fitBounds(L.latLngBounds(pts),{padding:[90,90],maxZoom:15});
 }
-
 function setFilter(f){ currentFilter=f; document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===f)); renderMarkers(); }
 function applyFilters(){
   currentGarduFilter=document.getElementById('garduFilter').value; renderMarkers(); renderSKTM();
@@ -914,6 +916,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   applyTheme(localStorage.getItem('denah_theme')==='dark');
   if(localStorage.getItem('denah_pulse_gi')==='off'){ showPulseGI=false; document.body.classList.add('no-pulse-gi'); const cb=document.getElementById('togglePulseGI'); if(cb) cb.checked=false; }
   if(localStorage.getItem('denah_pulse_gh')==='off'){ showPulseGH=false; document.body.classList.add('no-pulse-gh'); const cb=document.getElementById('togglePulseGH'); if(cb) cb.checked=false; }
+  if(localStorage.getItem('denah_bw')==='off'){ showBW=false; const cb=document.getElementById('toggleBW'); if(cb) cb.checked=false; }
   if(localStorage.getItem('denah_legend')==='closed'){ legendOpen=false; document.getElementById('legend').classList.add('collapsed'); document.getElementById('legendOpenBtn').classList.add('show'); }
   refreshHandleIcon();
   if(localStorage.getItem('denah_sidebar')==='closed') toggleSidebar();
