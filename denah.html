@@ -17,20 +17,17 @@
       --gh-color:#7c3aed;
       --bw-fill:rgba(253,224,71,.28);--bw-stroke:#EAB308;--bw-color:#EAB308;
       --sktm-color:#F97316;
-      --sc-track:#bdbdbd;--sc-thumb:#000;
     }
     body.dark{
       --panel-bg:#0f172a;--panel-text:#e2e8f0;--panel-sub:#94a3b8;
       --panel-border:#1e293b;--input-bg:#1e293b;--hover-bg:#1e293b;
       --shadow:0 4px 16px rgba(0,0,0,.55);
       --bw-fill:rgba(253,224,71,.22);
-      --sc-track:#475569;--sc-thumb:#f1f5f9;
     }
     *{margin:0;padding:0;box-sizing:border-box}
     body{font-family:'Inter',system-ui,sans-serif;background:#0b1220}
     #map{height:100vh;width:100%;z-index:1;background:#e5e7eb;transition:background .3s}
     .ic{display:inline-block;vertical-align:-3px;flex-shrink:0}
-    #searchHint .ic{vertical-align:-2px;color:var(--accent)}
 
     #map.map-style-night{background:#0b1220}
     #map.map-style-neon{background:#06101c}
@@ -45,6 +42,7 @@
     @keyframes sktmFlow{ to{ stroke-dashoffset: -28; } }
     path.sktm-flow{ animation: sktmFlow 1.1s linear infinite; stroke-linecap: round; }
 
+    .no-pulse-dup::after{display:none !important}
     body.no-pulse-gi .gi-wrap::after{ display:none !important; }
     body.no-pulse-gh .gh-wrap::after{ display:none !important; }
     body.no-pulse-note .note-wrap::after{ display:none !important; }
@@ -71,14 +69,33 @@
       transition:transform .35s cubic-bezier(.4,0,.2,1)}
     .panel.collapsed{transform:translateX(calc(-1 * (var(--sb-left) + var(--sb-w))))}
     .sidebar{width:var(--sb-w);background:var(--panel-bg);color:var(--panel-text);
-      padding:16px 24px 16px 16px;max-height:calc(100vh - 110px);overflow-y:auto;overflow-x:hidden;
-      scrollbar-width:none;-ms-overflow-style:none}
-    .sidebar::-webkit-scrollbar,.legend-scroll::-webkit-scrollbar{display:none;width:0;height:0}
-    .sb-host{position:relative;display:flex;min-width:0}
+      padding:16px;max-height:calc(100vh - 110px);overflow-y:auto;overflow-x:hidden}
     .sidebar-handle{width:var(--handle-w);min-height:var(--handle-h);align-self:center;flex-shrink:0;background:var(--panel-bg);
       color:var(--panel-sub);border:none;border-left:1px solid var(--panel-border);
       cursor:pointer;display:flex;align-items:center;justify-content:center;transition:color .2s}
     .sidebar-handle:hover{color:var(--accent)}
+
+
+    /* ===== Scrollbar: pill, tanpa panah, lebih pendek dari panel ===== */
+    :root{--sb-track:#e5e7eb;--sb-thumb:#9ca3af;--sb-thumb-hover:#7b8494}
+    body.dark{--sb-track:#1e293b;--sb-thumb:#475569;--sb-thumb-hover:#64748b}
+    @supports selector(::-webkit-scrollbar){
+      .sidebar::-webkit-scrollbar,.legend::-webkit-scrollbar{width:14px;height:14px}
+      .sidebar::-webkit-scrollbar-track,.legend::-webkit-scrollbar-track{
+        background:var(--sb-track);background-clip:padding-box;
+        border:3px solid transparent;border-radius:999px;margin:18px 0}
+      .sidebar::-webkit-scrollbar-thumb,.legend::-webkit-scrollbar-thumb{
+        background:var(--sb-thumb);background-clip:padding-box;
+        border:3px solid transparent;border-radius:999px;min-height:44px}
+      .sidebar::-webkit-scrollbar-thumb:hover,.legend::-webkit-scrollbar-thumb:hover{background:var(--sb-thumb-hover);background-clip:padding-box}
+      .sidebar::-webkit-scrollbar-button,.legend::-webkit-scrollbar-button{display:none;width:0;height:0}
+      .sidebar::-webkit-scrollbar-corner,.legend::-webkit-scrollbar-corner{background:transparent}
+    }
+    @supports not selector(::-webkit-scrollbar){
+      .sidebar,.legend{scrollbar-width:thin;scrollbar-color:var(--sb-thumb) var(--sb-track)}
+    }
+    .search-hint{display:flex;align-items:flex-start;gap:6px;font-size:10.5px;color:var(--panel-sub);margin-top:8px;line-height:1.45}
+    .search-hint .ic{color:var(--accent);margin-top:1px}
 
     .filter-group{margin-bottom:16px}
     .filter-group h3{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--panel-sub);
@@ -141,9 +158,8 @@
       color:inherit;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
 
     .legend{position:absolute;bottom:30px;right:20px;z-index:1000;background:var(--panel-bg);
-      color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:0;font-size:12px;overflow:hidden;
-      min-width:240px;transition:opacity .25s, transform .25s}
-    .legend-scroll{padding:14px 24px 14px 16px;max-height:70vh;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;-ms-overflow-style:none}
+      color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;
+      max-height:70vh;overflow-y:auto;min-width:240px;transition:opacity .25s, transform .25s}
     .legend.collapsed{opacity:0;transform:translateY(20px);pointer-events:none}
     .legend-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
     .legend-header h4{font-size:11px;font-weight:700;color:var(--panel-sub);text-transform:uppercase;letter-spacing:.6px;margin:0}
@@ -192,16 +208,6 @@
       display:none;align-items:center;justify-content:center;font-size:20px;transition:all .2s}
     .legend-open-btn:hover{background:var(--hover-bg);transform:scale(1.05)}
     .legend-open-btn.show{display:flex}
-
-    /* ===== Custom scrollbar (pill, tanpa panah, lebih pendek dari panel) ===== */
-    .cs-track{position:absolute;right:8px;top:30px;bottom:30px;width:6px;border-radius:999px;
-      background:var(--sc-track);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
-    .cs-track.show{opacity:1;pointer-events:auto}
-    .cs-track::before{content:'';position:absolute;left:-7px;right:-7px;top:0;bottom:0}
-    .cs-thumb{position:absolute;left:0;top:0;width:100%;border-radius:999px;background:var(--sc-thumb);
-      cursor:grab;touch-action:none;will-change:transform}
-    .cs-thumb:active{cursor:grabbing}
-    .legend .cs-track{right:7px;top:24px;bottom:24px}
 
     .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2000;
       background:var(--panel-bg);color:var(--panel-text);padding:26px 34px;border-radius:16px;box-shadow:var(--shadow);text-align:center;min-width:240px}
@@ -263,10 +269,7 @@
       .panel.collapsed{transform:translateY(calc(100% - var(--handle-h)))}
       .sidebar{margin-left:0;width:auto;align-self:stretch;max-height:42vh}
       .sidebar-handle{width:80px;height:var(--handle-h);border:none;border-top:1px solid var(--panel-border);align-self:center}
-      .legend{bottom:auto;top:76px;left:12px;right:auto}
-      .legend-scroll{padding:10px 22px 10px 12px}
-      .sb-host{align-self:stretch}
-      .sidebar{flex:1}
+      .legend{bottom:auto;top:76px;left:12px;right:auto;padding:10px 12px}
       .legend-open-btn{bottom:auto;top:76px;left:12px;right:auto}
     }
 </style>
@@ -281,7 +284,7 @@
   </div>
 </div>
 <div class="panel" id="panel">
-  <div class="sb-host"><div class="sidebar" id="sidebar">
+  <div class="sidebar" id="sidebar">
     <div class="filter-group">
       <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
       <div class="search-mode-toggle">
@@ -292,9 +295,7 @@
         <span data-ico="search" data-size="15"></span>
         <input type="text" id="searchInput" placeholder="Ketik kode/nama gardu...">
       </div>
-      <p id="searchHint" style="font-size:10px;color:var(--panel-sub);margin-top:6px;line-height:1.4">
-        <span data-ico="bulb" data-size="12"></span> Mode Gardu: ketik kode/nama gardu, lalu gardu yang cocok akan ditampilkan (eksak). Kabel SKTM tetap tampil normal.
-      </p>
+      <p id="searchHint" class="search-hint"><span data-ico="bulb" data-size="13"></span><span id="searchHintText">Mode Gardu: ketik kode/nama gardu, gardu yang cocok akan tampil.</span></p>
     </div>
     <div class="filter-group"><h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
       <div class="status-filters">
@@ -319,12 +320,11 @@
     <button class="reset-btn" onclick="resetFilters()"><span data-ico="refresh" data-size="15"></span>Reset Filter</button>
     <div class="notice" id="notice"></div>
   </div>
-  <div class="cs-track" id="sbTrack"><div class="cs-thumb"></div></div></div>
   <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
 </div>
 
-<div class="legend" id="legend"><div class="legend-scroll" id="legendScroll">
-  <div class="legend-header"><h4>Keterangan</h4><button class="legend-close" onclick="toggleLegend()" title="Tutup legenda"><span data-ico="close" data-size="14"></span></button></div>
+<div class="legend" id="legend">
+  <div class="legend-header"><h4>Keterangan</h4><button class="legend-close" onclick="toggleLegend()" title="Tutup legenda"><span data-ico="x" data-size="16"></span></button></div>
   <div class="legend-item"><div class="legend-icon gardu"></div><span>Gardu Induk</span></div>
   <div class="legend-item"><div class="legend-icon dist"></div><span>Gardu Distribusi (warna per GI)</span></div>
   <div class="legend-item"><div class="legend-icon gh"></div><span>Gardu Hubung</span></div>
@@ -355,10 +355,8 @@
     <span class="tok tok-gh"><input type="checkbox" id="togglePulseGH" checked onchange="togglePulseGH(this.checked)"><span class="tok-track"><span class="tok-thumb"></span></span></span>
   </label>
 </div>
-<div class="cs-track" id="lgTrack"><div class="cs-thumb"></div></div>
-</div>
 
-<button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda"><span data-ico="layers" data-size="20"></span></button>
+<button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda"><span data-ico="map" data-size="20"></span></button>
 
 <div id="map"></div>
 <div id="toast" class="toast"></div>
@@ -404,8 +402,7 @@ const ICONS = {
   'chip':'<path d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>',
   'info':'<path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
   'bulb':'<path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>',
-  'close':'<path d="M6 18L18 6M6 6l12 12"/>',
-  'layers':'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>',
+  'x':'<path d="M6 18L18 6M6 6l12 12"/>',
   'warn':'<path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>'
 };
 function ico(n,s){ s=s||16; return '<svg class="ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(ICONS[n]||'')+'</svg>'; }
@@ -472,15 +469,15 @@ function setSearchMode(mode){
   searchMode=mode;
   document.getElementById('modeGardu').classList.toggle('active', mode==='gardu');
   document.getElementById('modeSKTM').classList.toggle('active', mode==='sktm');
-  const hint=document.getElementById('searchHint');
+  const hint=document.getElementById('searchHintText');
   const input=document.getElementById('searchInput');
   currentSearch=''; input.value='';
   clearTimeout(_searchT); clearTimeout(_flyT);
   if(mode==='gardu'){
-    hint.innerHTML=ico('bulb',12)+' Mode Gardu: ketik kode/nama gardu → gardu yang cocok tampil meski lapisan peta dimatikan. Kabel SKTM tetap normal.';
+    hint.textContent='Mode Gardu: ketik kode/nama gardu, gardu yang cocok tampil meski lapisan peta dimatikan. Kabel SKTM tetap normal.';
     input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
   } else {
-    hint.innerHTML=ico('bulb',12)+' Mode Kabel: ketik kode gardu (mis. KN21) → muncul kabel SKTM + 2 gardu ujungnya, meski lapisan peta dimatikan.';
+    hint.textContent='Mode Kabel: ketik kode gardu (mis. KN21), kabel SKTM beserta 2 gardu ujungnya akan muncul meski lapisan peta dimatikan.';
     input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
   }
   renderMarkers();
@@ -741,8 +738,8 @@ function clearBW(){ if(activeBW){ activeBW.setStyle(bwStyle()); if(activeBW._pat
 /* ================= KABEL SKTM ================= */
 function makeEndpointMarker(p){
   let icon;
-  if(p.kind==='Gardu Hubung') icon=createGHIcon();
-  else if(p.kind==='Gardu Induk') icon=createGarduIcon();
+  if(p.kind==='Gardu Hubung') icon=createGHIcon(showGH);
+  else if(p.kind==='Gardu Induk') icon=createGarduIcon(true);
   else icon=createDistIcon(p.gi||'');
   const m=L.marker([p.lat,p.lng],{icon, zIndexOffset:250});
   m.bindTooltip(esc(p.label),{direction:'top',offset:[0,-12]});
@@ -756,6 +753,8 @@ function renderSKTM(){
   const q = currentSearch.trim();
   let drawn = 0, unresolved = 0;
   const drawnPts = [];
+  const seenEp = new Set();
+  const addEp = p => { const k=p.lat+','+p.lng; if(seenEp.has(k)) return; seenEp.add(k); sktmFocusLayer.addLayer(makeEndpointMarker(p)); };
 
   let searchRegex = null;
   if(searchMode === 'sktm' && q){
@@ -777,8 +776,7 @@ function renderSKTM(){
       line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
       line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
       sktmFocusLayer.addLayer(line);
-      sktmFocusLayer.addLayer(makeEndpointMarker(p1));
-      sktmFocusLayer.addLayer(makeEndpointMarker(p2));
+      addEp(p1); addEp(p2);
       drawn++;
       drawnPts.push([p1.lat, p1.lng],[p2.lat, p2.lng]);
     } else if(showSKTM){
@@ -861,11 +859,11 @@ async function loadData(){
   document.getElementById('loading').style.display='none';
   loadBatasWilayah();
   const msgs=[];
-  if(giSource==='sheet') msgs.push(''+garduData.length+' GI');
-  if(ghData.length) msgs.push(''+ghData.length+' GH');
-  if(distData.length) msgs.push(''+distData.length+' GD');
-  if(sktmData.length) msgs.push(''+sktmData.length+' SKTM');
-  if(msgs.length) showToast('Data dimuat: '+msgs.join(' • '),4000);
+  if(giSource==='sheet') msgs.push(garduData.length+' Gardu Induk');
+  if(ghData.length) msgs.push(ghData.length+' Gardu Hubung');
+  if(distData.length) msgs.push(distData.length+' Gardu Distribusi');
+  if(sktmData.length) msgs.push(sktmData.length+' Kabel SKTM');
+  if(msgs.length) showToast(msgs.join(' • '),4000);
 }
 
 function getDefaultGarduData(){
@@ -880,9 +878,9 @@ function getDefaultGarduData(){
 }
 
 /* ================= ICONS & POPUPS ================= */
-function createGarduIcon(){ return L.divIcon({className:'',html:'<div class="gi-wrap"><div class="gi-pin">'+ico('bolt',13)+'</div></div>',iconSize:[25,25],iconAnchor:[12.5,12.5],popupAnchor:[0,-13]}); }
+function createGarduIcon(dup){ return L.divIcon({className:'',html:'<div class="gi-wrap'+(dup?' no-pulse-dup':'')+'"><div class="gi-pin">'+ico('bolt',13)+'</div></div>',iconSize:[25,25],iconAnchor:[12.5,12.5],popupAnchor:[0,-13]}); }
 function createDistIcon(giName){ const col=colorForGI(giName); return L.divIcon({className:'',html:'<div class="dist-pin" style="--dc:'+col+';background:'+col+'"></div>',iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-7]}); }
-function createGHIcon(){ return L.divIcon({className:'',html:'<div class="gh-wrap"><div class="gh-pin">'+ico('bolt',10)+'</div></div>',iconSize:[20,20],iconAnchor:[10,10],popupAnchor:[0,-10]}); }
+function createGHIcon(dup){ return L.divIcon({className:'',html:'<div class="gh-wrap'+(dup?' no-pulse-dup':'')+'"><div class="gh-pin">'+ico('bolt',10)+'</div></div>',iconSize:[20,20],iconAnchor:[10,10],popupAnchor:[0,-10]}); }
 function createNoteIcon(status,dx,dy){ dx=dx||0;dy=dy||0; const c=(STATUS[status]||STATUS.open).color; return L.divIcon({className:'',html:'<div class="note-wrap" style="--c:'+c+'"><div class="note-dot"></div></div>',iconSize:[24,24],iconAnchor:[12-dx,12-dy],popupAnchor:[dx,dy-12]}); }
 function fmtTs(ts){ if(!ts) return '-'; try{ return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '-'; } }
 function row(icon,label,value){ return '<div class="popup-row"><span class="popup-label">'+ico(icon,13)+label+'</span><span class="popup-value">'+value+'</span></div>'; }
@@ -1142,53 +1140,9 @@ document.getElementById('searchInput').addEventListener('input',e=>{
   _searchT=setTimeout(()=>{ renderMarkers(); renderSKTM(); }, 280);
 });
 
-/* ================= CUSTOM SCROLLBAR ================= */
-function makeScrollbar(scroller, track){
-  if(!scroller||!track) return;
-  const thumb=track.querySelector('.cs-thumb');
-  let dragging=false, startY=0, startScroll=0;
-  function metrics(){
-    const sh=scroller.scrollHeight, ch=scroller.clientHeight, th=track.clientHeight;
-    const h=Math.max(36, Math.round(th*ch/Math.max(sh,1)));
-    return {sh,ch,th,h,range:sh-ch,free:th-h};
-  }
-  function update(){
-    const m=metrics();
-    if(m.range<=1){ track.classList.remove('show'); return; }
-    track.classList.add('show');
-    const top=m.free*(scroller.scrollTop/m.range);
-    thumb.style.height=m.h+'px';
-    thumb.style.transform='translateY('+top+'px)';
-  }
-  scroller.addEventListener('scroll',update,{passive:true});
-  window.addEventListener('resize',update);
-  if(window.ResizeObserver) new ResizeObserver(update).observe(scroller);
-  new MutationObserver(update).observe(scroller,{childList:true,subtree:true,attributes:true,characterData:true});
-  thumb.addEventListener('pointerdown',e=>{
-    dragging=true; startY=e.clientY; startScroll=scroller.scrollTop;
-    thumb.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
-  });
-  thumb.addEventListener('pointermove',e=>{
-    if(!dragging) return;
-    const m=metrics(); if(m.free<=0) return;
-    scroller.scrollTop=startScroll+(e.clientY-startY)*(m.range/m.free);
-  });
-  const stop=e=>{ dragging=false; try{thumb.releasePointerCapture(e.pointerId);}catch(_){} };
-  thumb.addEventListener('pointerup',stop); thumb.addEventListener('pointercancel',stop);
-  track.addEventListener('pointerdown',e=>{
-    if(e.target!==track) return;
-    const m=metrics(); const y=e.clientY-track.getBoundingClientRect().top;
-    if(m.free>0) scroller.scrollTop=((y-m.h/2)/m.free)*m.range;
-  });
-  track.addEventListener('wheel',e=>{ scroller.scrollTop+=e.deltaY; e.preventDefault(); },{passive:false});
-  update(); setTimeout(update,300);
-}
-
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
   hydrateIcons(); setProgress('Membuka peta...');
-  makeScrollbar(document.getElementById('sidebar'),document.getElementById('sbTrack'));
-  makeScrollbar(document.getElementById('legendScroll'),document.getElementById('lgTrack'));
   map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
   L.control.zoom({position:'topright'}).addTo(map);
   distLayer=L.layerGroup().addTo(map);
