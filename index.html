@@ -56,6 +56,10 @@
       0%   { transform: scale(1);   opacity: 0.85; }
       100% { transform: scale(5.5); opacity: 0; }
     }
+      .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
+    .ne-in:focus{outline:none;border-color:#14a2ba;box-shadow:0 0 0 3px rgba(20,162,186,.2);background:#fff}
+    .ne-in[readonly]{background:#f1f5f9;color:#64748b}
+    .ne-lb{display:block;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.25rem}
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased flex flex-col md:flex-row min-h-screen">
@@ -293,7 +297,7 @@
   <!-- Modal Edit Note -->
   <div id="noteEditModal" class="fixed inset-0 z-[70] hidden">
     <div id="noteEditBackdrop" class="absolute inset-0 bg-slate-900/60" style="transition:opacity .9s ease" onclick="closeNoteEdit()"></div>
-    <div id="noteEditCard" class="absolute bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-md" style="left:50%;top:50%;transform:translate(-50%,-50%)">
+    <div id="noteEditCard" class="absolute bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-2xl max-h-[92vh] overflow-y-auto" style="left:50%;top:50%;transform:translate(-50%,-50%)">
       <div id="noteEditHandle" class="flex items-start justify-between gap-3 px-6 pt-5 pb-3 cursor-move select-none rounded-t-2xl hover:bg-slate-50/80 transition" style="touch-action:none" title="Tarik untuk memindahkan jendela">
         <div class="min-w-0">
           <h3 class="font-bold text-slate-900 text-lg mb-0.5" id="noteEditTitle">Update Catatan</h3>
@@ -305,20 +309,25 @@
         </span>
       </div>
       <div class="px-6 pb-6 pt-2">
-        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Isi Catatan</label>
-        <textarea id="noteEditText" rows="4" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-4" placeholder="Contoh: Ganti fuse TM, perbaiki jointing..."></textarea>
-        <div class="grid grid-cols-2 gap-3 mb-3">
-          <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Gardu Induk</label><input id="noteEditGarduInduk" type="text" placeholder="mis. GI MENTENG" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]"></div>
-          <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Gardu Hubung <span class="normal-case font-normal text-slate-400">(opsional)</span></label><input id="noteEditGarduHubung" type="text" placeholder="mis. GH-01" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="ne-lb">No</label><input id="ne_no" class="ne-in" readonly></div>
+          <div><label class="ne-lb">Penyulang <span class="text-rose-500">*</span></label><input id="ne_penyulang" class="ne-in" placeholder="mis. SUPLAYER"></div>
+          <div><label class="ne-lb">Gardu Induk <span class="text-rose-500">*</span></label><input id="ne_gi" list="dlGI" class="ne-in" placeholder="mis. KEBON SIRIH"><datalist id="dlGI"></datalist></div>
+          <div><label class="ne-lb">Tgl GGN</label><input id="ne_tgl" type="date" class="ne-in"></div>
+          <div><label class="ne-lb">Jenis GGN</label><input id="ne_jenis" list="dlJenis" class="ne-in" placeholder="mis. SKTM"><datalist id="dlJenis"><option value="SKTM"><option value="SUTM"><option value="SKTR"><option value="GARDU"></datalist></div>
+          <div><label class="ne-lb">Segmen <span class="text-rose-500">*</span></label><input id="ne_segmen" class="ne-in" placeholder="mis. KS72-GH41"><p class="text-[10px] text-slate-400 mt-1 leading-snug">Format A-B. Pin berkedip muncul di kedua ujung (kode gardu) pada diagram.</p></div>
+          <div><label class="ne-lb">Estimasi Selesai</label><input id="ne_est" type="date" class="ne-in"></div>
+          <div><label class="ne-lb">Tindak Lanjut</label><input id="ne_tindak" list="dlTindak" class="ne-in" placeholder="mis. Proses Izin"><datalist id="dlTindak"><option value="Proses Izin"><option value="Proses Gali"><option value="Proses Jointing"><option value="Rencana Relokasi TG5"><option value="Rencana Komisioning TG2"></datalist></div>
+          <div class="sm:col-span-2"><label class="ne-lb">Lokasi Gangguan</label><input id="ne_lokasi" class="ne-in" placeholder="mis. Jl. HR. Rasuna Said (Halte Kuningan 1)"></div>
+          <div><label class="ne-lb">Pelaksana</label><input id="ne_pelaksana" class="ne-in" placeholder="mis. PT Maisyara SA"></div>
+          <div><label class="ne-lb">Risiko</label><select id="ne_risiko" class="ne-in"><option value="">- pilih -</option><option>Risiko Rendah</option><option>Risiko Menengah</option><option>Risiko Tinggi</option></select></div>
+          <div><label class="ne-lb">Hasil Megger</label><input id="ne_megger" class="ne-in" placeholder="mis. 0-500-500"></div>
+          <div><label class="ne-lb">Status</label><select id="ne_status" class="ne-in">
+            <option value="1">1. Deteksi</option><option value="2">2. Perizinan/Proses Berkas</option><option value="3">3. Proses Gali</option><option value="4">4. Proses Identifikasi titik gangguan</option><option value="5">5. Pekerjaan berhenti (kendala teknis/izin)</option><option value="6">6. Proses Jointing</option><option value="7">7. Proses perapihan bekas galian</option><option value="9">9. Proses penormalan jaringan ex.Siaga 1</option></select></div>
+          <div class="sm:col-span-2"><label class="ne-lb">Progres Pekerjaan</label><textarea id="ne_progres" rows="3" class="ne-in" placeholder="mis. Terdampak Proyek MRT"></textarea></div>
         </div>
-        <div class="grid grid-cols-2 gap-3 mb-4">
-          <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Penyulang <span class="normal-case font-normal text-slate-400">(opsional)</span></label><input id="noteEditPenyulang" type="text" placeholder="mis. CANTIK" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]"></div>
-          <div><label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Kode Gardu <span class="text-rose-500">*</span></label><input id="noteEditKode" type="text" placeholder="mis. S8 — wajib untuk posisi marker" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]"></div>
-        </div>
-        <p class="text-[11px] text-slate-400 -mt-2 mb-3 leading-relaxed">Marker diposisikan dari teks <b>Kode Gardu</b> yang ditemukan di SVG (bukan koordinat tetap). Isi Kode Gardu agar pin selalu muncul di lokasi yang benar setelah SVG di-update.</p>
-        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Status</label>
-        <select id="noteEditStatus" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba] mb-5"><option value="open">Gangguan / Baru</option><option value="progress">Dalam Pengerjaan</option><option value="done">Selesai / Normal</option></select>
-        <div class="flex justify-end gap-2"><button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button><button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button></div>
+        <div class="flex justify-end gap-2 mt-5"><button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button><button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button></div>
+      
       </div>
     </div>
   </div>
@@ -366,6 +375,85 @@
     }
     function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+
+    /* ===== Tahap status (sesuai legenda di sheet) ===== */
+    const STAGES = {
+      1:{label:'Deteksi',group:'open'},
+      2:{label:'Perizinan/Proses Berkas',group:'open'},
+      3:{label:'Proses Gali',group:'progress'},
+      4:{label:'Proses Identifikasi titik gangguan',group:'progress'},
+      5:{label:'Pekerjaan berhenti (kendala teknis/izin)',group:'open'},
+      6:{label:'Proses Jointing',group:'progress'},
+      7:{label:'Proses perapihan bekas galian',group:'progress'},
+      9:{label:'Proses penormalan jaringan ex.Siaga 1',group:'done'}
+    };
+    function stageOf(v){
+      const s=String(v==null?'':v).toLowerCase().trim(); if(!s) return 1;
+      if(/^[1-9]$/.test(s)) return STAGES[+s]?+s:1;
+      const m=s.match(/^([1-9])\b/); if(m&&STAGES[+m[1]]) return +m[1];
+      if(/deteksi/.test(s)) return 1;
+      if(/izin|berkas/.test(s)) return 2;
+      if(/gali/.test(s)) return 3;
+      if(/identifikasi/.test(s)) return 4;
+      if(/berhenti|kendala|relokasi/.test(s)) return 5;
+      if(/jointing/.test(s)) return 6;
+      if(/perapihan/.test(s)) return 7;
+      if(/normal|selesai|done/.test(s)) return 9;
+      if(/progress|proses|kerja/.test(s)) return 3;
+      return 2;
+    }
+    function segEnds(n){
+      const raw=String(n.segmen||'').trim();
+      let a=raw?raw.split(/\s*[-–—\/]\s*/).map(t=>t.trim()).filter(Boolean):[];
+      if(!a.length && n.kode) a=[String(n.kode).trim()];
+      return a.slice(0,2);
+    }
+    function normNoteRow(r,i){
+      if(!r||typeof r!=='object') return null;
+      const o={}; Object.keys(r).forEach(k=>{ o[String(k).toLowerCase().replace(/[^a-z0-9]/g,'')]=r[k]; });
+      const g=(...ks)=>{ for(const k of ks){ const v=o[k]; if(v!==undefined&&v!==null&&String(v).trim()!=='') return String(v).trim(); } return ''; };
+      const n={
+        id:g('id')||('row'+(g('no','nomor')||(i+1))),
+        no:g('no','nomor'),
+        penyulang:g('penyulang','feeder'),
+        gardu:g('garduinduk','gardu','gi')||'UMUM',
+        tglGgn:g('tglggn','tanggalgangguan','tanggal','tgl'),
+        jenisGgn:g('jenisggn','jenisgangguan','jenis'),
+        segmen:g('segmen','segmenkabel'),
+        estimasiSelesai:g('estimasiselesai','estimasi'),
+        tindakLanjut:g('tindaklanjut'),
+        lokasiGangguan:g('lokasigangguan','lokasi'),
+        pelaksana:g('pelaksana'),
+        risiko:g('risiko'),
+        hasilMegger:g('hasilmegger','megger'),
+        progresPekerjaan:g('progrespekerjaan','progres'),
+        garduHubung:g('garduhubung'),
+        kode:g('kodegardu','kode'),
+        text:g('catatan','text','penyebab'),
+        x:Number(o.x)||0, y:Number(o.y)||0, ts:Number(o.ts)||0, type:'note'
+      };
+      if(!n.segmen&&!n.kode&&!n.penyulang&&!n.lokasiGangguan&&!n.text) return null;
+      const stg=stageOf(g('statuskode','status','statuslabel'));
+      n.statusKode=stg; n.status=STAGES[stg].group; n.statusLabel=STAGES[stg].label;
+      const e=segEnds(n); n.segmenA=e[0]||''; n.segmenB=e[1]||'';
+      if(!n.kode) n.kode=n.segmenA;
+      return n;
+    }
+    const ICON_PATHS={
+      pin:'<path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>',
+      arrow:'<path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>',
+      clip:'<path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>',
+      bolt:'<path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>',
+      warn:'<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>',
+      chart:'<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>',
+      clock:'<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+      cal:'<path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>',
+      user:'<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>'
+    };
+    function svgI(n){ return '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">'+(ICON_PATHS[n]||'')+'</svg>'; }
+    function dmyToIso(v){ const m=String(v||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
+    function isoToDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+'-'+m[2]+'-'+m[1]:''; }
+
     async function apiNotes(body){
       try{
         const r = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) });
@@ -387,16 +475,15 @@
         const rows = await r.json();
         if(!Array.isArray(rows)) throw new Error(rows && rows.error ? rows.error : 'format respons salah');
         const grouped = {};
-        rows.forEach(n=>{
-          if(!n || !n.id) return;
-          n.x=Number(n.x); n.y=Number(n.y); n.ts=Number(n.ts)||0;
+        rows.forEach((r,i)=>{
+          const n=normNoteRow(r,i); if(!n) return;
           const k=n.gardu||'UMUM'; (grouped[k]=grouped[k]||[]).push(n);
         });
         notes = grouped;
         saveNotesLocal();
-        if(st) st.textContent='✓ '+rows.length+' catatan dimuat • '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
+        if(st) st.textContent=''+rows.length+' catatan dimuat • '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
       }catch(e){
-        if(st) st.textContent='⚠ Gagal memuat ('+e.message+'). Menampilkan data lokal.';
+        if(st) st.textContent='Gagal memuat ('+e.message+'). Menampilkan data lokal.';
       }finally{ pullBusy=false; }
       drawMarkers();
       renderNoteList();
@@ -878,7 +965,7 @@
     function getAllNotes(){
       const out=[];
       Object.keys(notes).forEach(g=>(notes[g]||[]).forEach(n=>out.push({...n,gardu:n.gardu||g})));
-      out.sort((a,b)=>(b.ts||0)-(a.ts||0));
+      out.sort((a,b)=>(b.ts||0)-(a.ts||0) || (Number(a.no)||0)-(Number(b.no)||0));
       return out;
     }
     function findNote(id){
@@ -899,7 +986,8 @@
     }
     function updateNote(id,patch){
       const f=findNote(id); if(!f) return Promise.resolve(false);
-      f.arr[f.i]={...f.arr[f.i],...patch};
+      const merged={...f.arr[f.i],...patch}; const nk=(merged.gardu||'UMUM');
+      if(nk!==f.key){ f.arr.splice(f.i,1); (notes[nk]=notes[nk]||[]).push(merged); } else f.arr[f.i]=merged;
       saveNotesLocal(); drawMarkers(); renderNoteList();
       return apiNotes({action:'updateNote', id, patch});
     }
@@ -944,6 +1032,30 @@
       return '#14a2ba';
     }
 
+    function posOfEl(el){
+      const svg=getSvg(); if(!svg||!el) return null;
+      try{
+        const bb=el.getBBox();
+        if(!(isFinite(bb.x)&&isFinite(bb.y)&&(bb.width>0||bb.height>0))) return null;
+        const vp=getVP(svg), m=el.getCTM(), vc=vp.getCTM(); if(!m||!vc) return null;
+        const inv=vc.inverse(), pt=svg.createSVGPoint();
+        const tr=(x,y)=>{ pt.x=x; pt.y=y; return pt.matrixTransform(m).matrixTransform(inv); };
+        const a=tr(bb.x,bb.y), b=tr(bb.x,bb.y+bb.height), mid=tr(bb.x,bb.y+bb.height/2);
+        const h=Math.abs(b.y-a.y)||bb.height;
+        const pad=Math.max(h*0.4,(sldPinR||9)*0.6,4);
+        return {x:mid.x-pad,y:mid.y};
+      }catch(e){ return null; }
+    }
+    function resolveTokenPos(tok,n){
+      const t=String(tok||'').trim(); if(!t) return null;
+      if(/^gi$/i.test(t)){
+        const nm=String(n.gardu||'').replace(/^GI\s*/i,'').trim();
+        if(!nm||/^umum$/i.test(nm)) return null;
+        const svg=getSvg(); const f=svg?findLabelElements(svg,nm):[];
+        return f.length?posOfEl(f[0].el):null;
+      }
+      return resolveKodePosition(t);
+    }
     function resolveKodePosition(kode){
       const svg = getSvg(); if(!svg || !kode) return null;
       const q = String(kode).trim();
@@ -963,13 +1075,7 @@
       });
       if(!found.length) return null;
       const best = found[0];
-      try {
-        const bb = best.el.getBBox();
-        if(isFinite(bb.x) && isFinite(bb.y) && (bb.width > 0 || bb.height > 0)){
-          const pad = Math.max(bb.height * 0.4, (sldPinR || 9) * 0.6, 4);
-          return { x: bb.x - pad, y: bb.y + bb.height / 2, el: best.el, label: best.label };
-        }
-      } catch(e){}
+      const pp = posOfEl(best.el); if(pp) return { x: pp.x, y: pp.y, el: best.el, label: best.label };
       try {
         const r = best.el.getBoundingClientRect();
         const c = clientToSvg(r.left - 10, r.top + r.height / 2);
@@ -1001,54 +1107,43 @@
        (sebelumnya hanya cleanup, sehingga pin tidak pernah muncul)
        ===================================================================== */
     function drawMarkers(){
-      // Cleanup dulu
       document.querySelectorAll('.sld-pin').forEach(el=>el.remove());
       const canvas=document.getElementById('sldCanvas');
       if(canvas) canvas.querySelectorAll('.sld-pulse-overlay').forEach(el=>el.remove());
       const svg=getSvg();
       if(svg) svg.querySelectorAll('.sld-pulse,.sld-pin').forEach(el=>el.remove());
       if(pinsHidden || !svg || !panZoom) return;
-
-      const vp=getVP(svg), R=sldPinR;
-      const all = getAllNotes();
-      const sb = sldBounds || {x:0, y:0, w:1e9, h:1e9};
-      const inBounds=(x,y)=> x>=sb.x-R*3 && x<=sb.x+sb.w+R*3 && y>=sb.y-R*3 && y<=sb.y+sb.h+R*3;
-
-      // Group by kode (pakai kode ATAU segmenA sebagai kunci)
-      const byKode = {};
-      all.forEach(n => {
-        const k=(n.kode || n.segmenA || '').trim().toUpperCase();
-        if(!k) return;
+      const vp=getVP(svg), R=sldPinR, NS='http://www.w3.org/2000/svg';
+      const cache={}, used={}, miss=[];
+      getAllNotes().forEach(n=>{
         if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
-        (byKode[k]=byKode[k]||[]).push(n);
-      });
-
-      Object.keys(byKode).forEach(kodeKey => {
-        const group=byKode[kodeKey];
-        const basePos=resolveKodePosition(group[0].kode || group[0].segmenA || kodeKey);
-        if(!basePos){ console.log('[SLD] skip pin:', kodeKey); return; }
-        if(!inBounds(basePos.x, basePos.y)){ console.log('[SLD] skip pin di luar bounds:', kodeKey); return; }
-
-        group.forEach((n, idx) => {
-          let x=basePos.x, y=basePos.y;
-          if(group.length>1){ x += (idx-(group.length-1)/2)*(R*2.4); }
-          const g=document.createElementNS('http://www.w3.org/2000/svg','g');
-          g.setAttribute('class','sld-pin');
-          g.setAttribute('data-id', n.id);
-          g.setAttribute('data-kode', (n.kode||n.segmenA||'').trim());
-          g.setAttribute('transform', `translate(${x},${y})`);
+        segEnds(n).forEach(tok=>{
+          const ck=(/^gi$/i.test(tok)?'GI@'+n.gardu:tok).toUpperCase();
+          if(!(ck in cache)) cache[ck]=resolveTokenPos(tok,n);
+          const pos=cache[ck];
+          if(!pos){ miss.push(tok); return; }
+          const key=Math.round(pos.x)+','+Math.round(pos.y);
+          const c=(used[key]=(used[key]||0)+1);
+          const x=pos.x+(c-1)*R*2.4, y=pos.y;
           const col=STATUS_COLOR[n.status]||'#14a2ba';
-          const titleTxt=[n.kode||n.segmen, n.gardu, n.penyulang, n.text].filter(Boolean).join(' — ');
-          const label = n.statusLabel || STATUS_LABEL[n.status] || n.status;
-          g.innerHTML=`<circle r="${R}" fill="${col}" stroke="#fff" stroke-width="${R*0.22}" style="cursor:pointer"/>
-            <text y="${R*0.4}" text-anchor="middle" font-size="${R*1.2}" font-weight="bold" fill="#fff" style="pointer-events:none">✎</text>
-            <title>${esc(titleTxt)} [${esc(label)}]</title>`;
+          const label=n.statusLabel||STATUS_LABEL[n.status]||n.status;
+          const titleTxt=[tok,n.segmen,n.penyulang,n.lokasiGangguan].filter(Boolean).join(' — ');
+          const g=document.createElementNS(NS,'g');
+          g.setAttribute('class','sld-pin');
+          g.setAttribute('data-id',n.id);
+          g.setAttribute('data-kode',tok);
+          g.setAttribute('transform','translate('+x+','+y+')');
+          const ring=(begin)=>'<circle r="'+R+'" fill="'+col+'" opacity=".6" style="pointer-events:none"><animate attributeName="r" values="'+R*0.8+';'+R*3.8+'" dur="1.6s" begin="'+begin+'" repeatCount="indefinite"/><animate attributeName="opacity" values=".65;0" dur="1.6s" begin="'+begin+'" repeatCount="indefinite"/></circle>';
+          g.innerHTML=ring('0s')+ring('0.8s')+
+            '<circle r="'+(R*0.8)+'" fill="'+col+'" stroke="#fff" stroke-width="'+(R*0.22)+'" style="cursor:pointer"/>'+
+            '<title>'+esc(titleTxt)+' ['+esc(label)+']</title>';
           g.addEventListener('contextmenu',ev=>{ ev.preventDefault(); ev.stopPropagation(); openNoteCtx(ev.clientX,ev.clientY,n); });
-          g.addEventListener('click',ev=>{ ev.stopPropagation(); showKodeNav(n.kode||n.segmenA, n.id); locateNoteByKode(n); });
+          g.addEventListener('click',ev=>{ ev.stopPropagation(); showKodeNav(tok,n.id); locateNoteByKode(n,tok); });
           g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); openNoteEdit(x,y,'note',n.id); });
           vp.appendChild(g);
         });
       });
+      if(miss.length) console.log('[SLD] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
     }
 
     function notesWithSameKode(kode){
@@ -1080,9 +1175,10 @@
       updateKodeNavUI();
     }
 
-    function locateNoteByKode(n){
+    function locateNoteByKode(n, tok){
       if(!n) return;
-      const kode = (n.kode || n.segmenA || '').trim();
+      let kode = String(tok || n.kode || n.segmenA || '').trim();
+      if(/^gi$/i.test(kode)) kode = String(n.gardu||'').replace(/^GI\s*/i,'').trim();
       if(!kode){ toast('Catatan ini belum punya Kode Gardu — isi dulu agar bisa dilacak di SVG'); return; }
       if(!panZoom || !getSvg()){ toast('Diagram belum siap'); return; }
       try {
@@ -1151,7 +1247,7 @@
         { label:'Update status/note', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>', onClick:()=>openNoteEdit(n.x,n.y,'note',n.id) },
         { label:'Lihat di SLD', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>', onClick:()=>{ showKodeNav(n.kode||n.segmenA, n.id); locateNoteByKode(n); } },
         '-',
-        { label:'Hapus', danger:true, icon:'<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>', onClick:()=>deleteNote(n.id).then(ok=>toast(ok?'✓ Terhapus di spreadsheet':'⚠ Gagal sinkron')) }
+        { label:'Hapus', danger:true, icon:'<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>', onClick:()=>deleteNote(n.id).then(ok=>toast(ok?'Terhapus di spreadsheet':'Gagal sinkron')) }
       ]);
     }
 
@@ -1189,7 +1285,7 @@
       let list=getAllNotes(); const total=list.length;
       cnt.textContent=total;
       if(pinStatusFilter!=='all') list=list.filter(n=>(n.status||'open')===pinStatusFilter);
-      if(q) list=list.filter(n=>[n.text,n.gardu,n.garduHubung,n.penyulang,n.kode,n.segmen,n.segmenA,n.segmenB,n.lokasiGangguan,n.tindakLanjut,n.progresPekerjaan,n.pelaksana,n.status,n.statusLabel,STATUS_LABEL[n.status]].join(' ').toLowerCase().includes(q));
+      if(q) list=list.filter(n=>[n.no,n.penyulang,n.gardu,n.jenisGgn,n.segmen,n.kode,n.tglGgn,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,n.text,n.status,n.statusLabel,STATUS_LABEL[n.status]].join(' ').toLowerCase().includes(q));
       if(!list.length){
         box.innerHTML='<p class="text-xs text-slate-400 italic">'+(total?'Tidak ada catatan yang cocok.':'Belum ada catatan di spreadsheet.')+'</p>';
         return;
@@ -1198,41 +1294,19 @@
         const col=STATUS_COLOR[n.status]||'#14a2ba';
         const lbl=n.statusLabel || STATUS_LABEL[n.status] || n.status;
         const when=n.ts?new Date(n.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-        const kode = (n.kode||n.segmenA||'').trim();
-        const gardu = (n.gardu && n.gardu!=='UMUM') ? n.gardu : '';
-        const ghRaw = (n.garduHubung||'').trim();
-        const gh = ghRaw ? (ghRaw.toUpperCase().startsWith('GH')?ghRaw:'GH'+ghRaw) : '';
-        const segmen = (n.segmen||'').trim();
-        const lokasi = (n.lokasiGangguan||'').trim();
-        const tindak = (n.tindakLanjut||'').trim();
-        const progres = (n.progresPekerjaan||'').trim();
-
-        const bits = [];
-        if(kode) bits.push(`<span class="font-bold text-slate-900">${esc(kode)}</span>`);
-        if(gardu) bits.push(`<span class="text-slate-700">${esc(gardu)}</span>`);
-        if(gh) bits.push(`<span class="text-slate-500">${esc(gh)}</span>`);
-        if(segmen && segmen!==kode) bits.push(`<span class="text-xs text-[#14a2ba]">🔌 ${esc(segmen)}</span>`);
-
-        const summaryHtml = bits.length ? bits.join('<span class="text-slate-300 mx-0.5">·</span>') : esc(n.text||'Tanpa kode');
-        const titleFull = [kode,gardu,gh,segmen].filter(Boolean).join(' · ') || (n.text||'');
-
-        const detailParts = [];
-        if(n.text && n.text!=='(tanpa keterangan)') detailParts.push(`<div><b>Catatan:</b> ${esc(n.text)}</div>`);
-        if(lokasi) detailParts.push(`<div><b>📍 Lokasi:</b> ${esc(lokasi)}</div>`);
-        if(tindak) detailParts.push(`<div><b>➡️ Tindak Lanjut:</b> ${esc(tindak)}</div>`);
-        if(progres) detailParts.push(`<div><b>📋 Progres:</b> ${esc(progres)}</div>`);
-        if(n.penyulang) detailParts.push(`<div><b>🔌 Penyulang:</b> ${esc(n.penyulang)}</div>`);
-        if(n.pelaksana) detailParts.push(`<div><b>🏢 Pelaksana:</b> ${esc(n.pelaksana)}</div>`);
-        if(n.risiko) detailParts.push(`<div><b>⚠️ Risiko:</b> ${esc(n.risiko)}</div>`);
-        if(n.hasilMegger) detailParts.push(`<div><b>📊 Megger:</b> ${esc(n.hasilMegger)}</div>`);
-        if(when) detailParts.push(`<div><b>🕐 Waktu:</b> ${esc(when)}</div>`);
-        const detailHtml = detailParts.length ? detailParts.join('') : `<p class="text-sm text-slate-800 leading-snug break-words pt-2">${esc(n.text||'(tanpa teks)')}</p><p class="text-[10px] text-slate-400 mt-1">${lbl}${n.penyulang?' · Penyulang '+esc(n.penyulang):''}${when?' · '+when:''}</p>`;
-
+        const seg=(n.segmen||n.kode||'').trim();
+        const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:''].filter(Boolean).map(esc).join(' · ');
+        const summary = (seg?'<span class="font-bold text-slate-900">'+esc(seg)+'</span>':'<span class="text-slate-500">'+esc(n.text||'Tanpa segmen')+'</span>')
+          + (sub?'<span class="block text-[11px] text-slate-500 font-normal">'+sub+'</span>':'');
+        const rows=[['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
+        const detailHtml = rows.length
+          ? rows.map(r=>'<div class="flex items-start gap-1.5 pt-1"><span class="text-[#14a2ba] mt-0.5">'+svgI(r[0])+'</span><span><b>'+r[1]+':</b> '+esc(r[2])+'</span></div>').join('')
+          : '<p class="pt-2 text-slate-500">Belum ada detail.</p>';
         return `<div class="rounded-xl border border-slate-200 hover:border-[#14a2ba]/50 transition overflow-hidden" data-note-wrap="${esc(n.id)}">
           <div class="group flex items-start gap-2 px-2.5 py-2 cursor-pointer hover:bg-slate-50 transition" data-note="${esc(n.id)}">
             <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0" style="background:${col}"></span>
             <div class="min-w-0 flex-1">
-              <p class="text-[13px] leading-snug break-words" title="${esc(titleFull)}">${summaryHtml}</p>
+              <p class="text-[13px] leading-snug break-words">${summary}</p>
               <p class="text-[10px] mt-0.5" style="color:${col};font-weight:600">${esc(lbl)}</p>
             </div>
             <div class="flex items-center gap-0.5 shrink-0 pt-0.5">
@@ -1244,9 +1318,7 @@
               </button>
             </div>
           </div>
-          <div data-detail="${esc(n.id)}" class="hidden px-2.5 pb-2.5 pt-0 border-t border-slate-100 bg-slate-50/80 text-[11.5px] text-slate-700 space-y-1">
-            ${detailHtml}
-          </div>
+          <div data-detail="${esc(n.id)}" class="hidden px-2.5 pb-2.5 pt-0 border-t border-slate-100 bg-slate-50/80 text-[11.5px] text-slate-700">${detailHtml}</div>
         </div>`;
       }).join('');
     }
@@ -1291,16 +1363,28 @@
       editingNoteId=id||null; sldEditPos={x,y,type};
       const f=id?findNote(id):null; const n=f?f.n:null;
       document.getElementById('noteEditTitle').textContent=id?'Update Catatan':'Catatan Baru';
-      document.getElementById('noteEditGardu').textContent=(n?n.gardu:'Diagram Umum')+(id?' • update catatan':' • catatan baru');
-      document.getElementById('noteEditText').value=n?n.text:'';
-      document.getElementById('noteEditGarduInduk').value=n?(n.gardu||''):'';
-      document.getElementById('noteEditGarduHubung').value=n?(n.garduHubung||''):'';
-      document.getElementById('noteEditPenyulang').value=n?(n.penyulang||''):'';
-      document.getElementById('noteEditKode').value=n?(n.kode||n.segmenA||''):(autoKode||'');
-      document.getElementById('noteEditStatus').value=n?n.status:'open';
+      document.getElementById('noteEditGardu').textContent=(n&&n.segmen?n.segmen:'Diagram Umum')+(id?' • update catatan':' • catatan baru');
+      const maxNo=getAllNotes().reduce((m,a)=>Math.max(m,Number(a.no)||0),0);
+      const set=(i,v)=>{ document.getElementById(i).value=v==null?'':v; };
+      set('ne_no', n?(n.no||''):(maxNo+1));
+      set('ne_penyulang', n?n.penyulang:'');
+      set('ne_gi', n?(n.gardu==='UMUM'?'':n.gardu):'');
+      set('ne_tgl', n?dmyToIso(n.tglGgn):'');
+      set('ne_jenis', n?n.jenisGgn:'');
+      set('ne_segmen', n?(n.segmen||n.kode||''):(autoKode||''));
+      set('ne_est', n?dmyToIso(n.estimasiSelesai):'');
+      set('ne_tindak', n?n.tindakLanjut:'');
+      set('ne_lokasi', n?n.lokasiGangguan:'');
+      set('ne_pelaksana', n?n.pelaksana:'');
+      set('ne_risiko', n?n.risiko:'');
+      set('ne_megger', n?n.hasilMegger:'');
+      set('ne_progres', n?(n.progresPekerjaan||n.text||''):'');
+      set('ne_status', n?(n.statusKode||1):1);
+      const gis=new Set(); try{ uniq('GARDU INDUK').forEach(v=>gis.add(v)); }catch(e){}
+      getAllNotes().forEach(a=>{ if(a.gardu&&a.gardu!=='UMUM') gis.add(a.gardu); });
+      document.getElementById('dlGI').innerHTML=[...gis].sort().map(v=>'<option value="'+esc(v)+'">').join('');
       document.getElementById('noteEditModal').classList.remove('hidden');
-      const kodeEl=document.getElementById('noteEditKode');
-      if(!kodeEl.value) kodeEl.focus(); else document.getElementById('noteEditText').focus();
+      document.getElementById(document.getElementById('ne_penyulang').value?'ne_segmen':'ne_penyulang').focus();
     }
     function closeNoteEdit(){ document.getElementById('noteEditModal').classList.add('hidden'); }
     function resetNoteEditPos(){
@@ -1339,28 +1423,32 @@
       handle.addEventListener('pointerup',end); handle.addEventListener('pointercancel',end);
     })();
     function saveNoteEdit(){
-      const text=document.getElementById('noteEditText').value.trim()||'(tanpa teks)';
-      const status=document.getElementById('noteEditStatus').value;
-      const gardu=document.getElementById('noteEditGarduInduk').value.trim() || 'UMUM';
-      const garduHubung=document.getElementById('noteEditGarduHubung').value.trim();
-      const penyulang=document.getElementById('noteEditPenyulang').value.trim();
-      const kode=document.getElementById('noteEditKode').value.trim();
-      if(!kode){
-        toast('⚠ Kode Gardu wajib diisi — marker diposisikan dari teks kode di SVG');
-        document.getElementById('noteEditKode').focus();
+      const v=id=>document.getElementById(id).value.trim();
+      const penyulang=v('ne_penyulang'), gardu=v('ne_gi'), segmen=v('ne_segmen');
+      if(!penyulang||!gardu||!segmen){
+        toast('Penyulang, Gardu Induk, dan Segmen wajib diisi');
+        document.getElementById(!penyulang?'ne_penyulang':!gardu?'ne_gi':'ne_segmen').focus();
         return;
       }
-      const pos = resolveKodePosition(kode);
-      const x = pos ? pos.x : sldEditPos.x;
-      const y = pos ? pos.y : sldEditPos.y;
-      const payload = { text, status, gardu, garduHubung, penyulang, kode, x, y };
-      const p = editingNoteId
-        ? updateNote(editingNoteId, payload)
-        : addNote({ ...payload, type: 'note' });
+      const stg=+v('ne_status')||1, S=STAGES[stg];
+      const progres=v('ne_progres');
+      const tmp={segmen,kode:''}; const ends=segEnds(tmp);
+      const pos=ends.length?resolveTokenPos(ends[0],{gardu}):null;
+      const payload={
+        no:v('ne_no'), penyulang, gardu, tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
+        segmen, estimasiSelesai:isoToDmy(v('ne_est')), tindakLanjut:v('ne_tindak'),
+        lokasiGangguan:v('ne_lokasi'), pelaksana:v('ne_pelaksana'), risiko:v('ne_risiko'),
+        hasilMegger:v('ne_megger'), progresPekerjaan:progres,
+        statusKode:stg, status:S.group, statusLabel:S.label,
+        text:progres||v('ne_lokasi'), kode:ends[0]||'', segmenA:ends[0]||'', segmenB:ends[1]||'',
+        x:pos?pos.x:sldEditPos.x, y:pos?pos.y:sldEditPos.y
+      };
+      const p = editingNoteId ? updateNote(editingNoteId, payload) : addNote({ ...payload, type:'note' });
       toast('Menyimpan ke spreadsheet…');
       p.then(ok=>{
-        toast(ok?'✓ Tersimpan di spreadsheet':'⚠ Gagal sinkron, tersimpan lokal');
-        if(pos) showKodeNav(kode, editingNoteId || null);
+        toast(ok?'Tersimpan di spreadsheet':'Gagal sinkron, tersimpan lokal');
+        if(ok) pullNotesFromCloud();
+        if(ends[0]) showKodeNav(ends[0], editingNoteId || null);
       });
       closeNoteEdit();
     }
@@ -1384,29 +1472,20 @@
       const rows=getAllNotes();
       if(!rows.length){ toast('Belum ada catatan untuk di-export'); return; }
       const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-      const head=['Tanggal','Gardu Induk','Gardu Hubung','Penyulang','Kode Gardu','Segmen','Status','Status Label','Lokasi Gangguan','Tindak Lanjut','Progres Pekerjaan','Pelaksana','Risiko','Hasil Megger','Catatan','ID','X','Y','Tipe'];
+      const head=['NO','PENYULANG','GARDU INDUK','TGL GGN','JENIS GGN','SEGMEN','ESTIMASI SELESAI','TINDAK LANJUT','LOKASI GANGGUAN','PELAKSANA','RISIKO','HASIL MEGGER','PROGRES PEKERJAAN','STATUS'];
       const lines=[head.join(',')];
       rows.forEach(n=>{
-        lines.push([
-          n.ts?new Date(n.ts).toLocaleString('id-ID'):'',
-          n.gardu||'', n.garduHubung||'', n.penyulang||'',
-          n.kode||n.segmenA||'', n.segmen||'',
-          n.status||'open', n.statusLabel||STATUS_LABEL[n.status]||'',
-          n.lokasiGangguan||'', n.tindakLanjut||'', n.progresPekerjaan||'',
-          n.pelaksana||'', n.risiko||'', n.hasilMegger||'',
-          n.text||'', n.id||'',
-          n.x||0, n.y||0, n.type||'note'
-        ].map(q).join(','));
+        lines.push([n.no,n.penyulang,(n.gardu!=='UMUM'?n.gardu:''),n.tglGgn,n.jenisGgn,n.segmen||n.kode,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,(n.statusKode||'')+'. '+(n.statusLabel||'')].map(q).join(','));
       });
-      downloadBlob('\uFEFF'+lines.join('\r\n'), 'notes-gangguan.csv', 'text/csv;charset=utf-8;');
-      toast('✓ '+rows.length+' catatan diexport ke CSV');
+      downloadBlob('\uFEFF'+lines.join('\r\n'), 'laporan-gangguan.csv', 'text/csv;charset=utf-8;');
+      toast(rows.length+' catatan diexport ke CSV');
     }
 
     function exportNotesJSON(){
       const rows=getAllNotes();
       if(!rows.length){ toast('Belum ada catatan untuk di-export'); return; }
       downloadBlob(JSON.stringify(rows,null,2), 'notes-gangguan.json', 'application/json');
-      toast('✓ '+rows.length+' catatan diexport ke JSON');
+      toast(''+rows.length+' catatan diexport ke JSON');
     }
 
     /* ================= SEARCH: CARI DI SVG (TREEWALKER) ================= */
