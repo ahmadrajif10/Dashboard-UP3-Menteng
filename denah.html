@@ -95,6 +95,20 @@
     .select-wrap select{padding-right:36px;cursor:pointer;font-weight:500;background-image:none}
     .select-wrap select:hover{border-color:var(--accent)}
 
+    /* ===== Toggle Mode Pencarian ===== */
+    .search-mode-toggle{
+      display:flex;gap:6px;background:var(--input-bg);padding:4px;border-radius:10px;
+      border:1px solid var(--panel-border);
+    }
+    .mode-btn{
+      flex:1;padding:7px 10px;border:none;border-radius:8px;background:transparent;
+      color:var(--panel-sub);font-size:11.5px;font-weight:600;font-family:inherit;
+      cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:4px
+    }
+    .mode-btn:hover{background:var(--hover-bg);color:var(--panel-text)}
+    .mode-btn.active{background:var(--accent);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+    .mode-btn.active:hover{background:var(--accent-dark)}
+
     .status-filters{display:flex;flex-direction:column;gap:6px}
     .status-btn{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--panel-border);
       border-radius:12px;background:var(--panel-bg);color:var(--panel-text);cursor:pointer;
@@ -249,8 +263,21 @@
 </div>
 <div class="panel" id="panel">
   <div class="sidebar" id="sidebar">
-    <div class="filter-group"><h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
-      <div class="field"><span data-ico="search" data-size="15"></span><input type="text" id="searchInput" placeholder="Cari gardu, kode, penyulang, SKTM..."></div></div>
+    <!-- ✅ Toggle Mode Pencarian -->
+    <div class="filter-group">
+      <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
+      <div class="search-mode-toggle">
+        <button id="modeGardu" class="mode-btn active" onclick="setSearchMode('gardu')" title="Cari gardu (GI/GD/GH/penyulang)">🏭 Gardu</button>
+        <button id="modeSKTM" class="mode-btn" onclick="setSearchMode('sktm')" title="Cari kabel SKTM (ketik kode gardu)">⚡ Kabel SKTM</button>
+      </div>
+      <div class="field" style="margin-top:8px">
+        <span data-ico="search" data-size="15"></span>
+        <input type="text" id="searchInput" placeholder="Ketik kode/nama gardu...">
+      </div>
+      <p id="searchHint" style="font-size:10px;color:var(--panel-sub);margin-top:6px;line-height:1.4">
+        💡 Mode Gardu: tampilkan gardu yang cocok. Kabel SKTM tetap tampil normal.
+      </p>
+    </div>
     <div class="filter-group"><h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
       <div class="status-filters">
         <button class="status-btn active" data-filter="all" onclick="setFilter('all')"><span class="status-dot all"></span>Semua Catatan<span class="count-badge" id="countAll">0</span></button>
@@ -258,7 +285,6 @@
         <button class="status-btn" data-filter="progress" onclick="setFilter('progress')"><span class="status-dot progress"></span>Dalam Pengerjaan<span class="count-badge" id="countProgress">0</span></button>
         <button class="status-btn" data-filter="done" onclick="setFilter('done')"><span class="status-dot done"></span>Selesai / Normal<span class="count-badge" id="countDone">0</span></button>
       </div></div>
-    <!-- ✅ Batas Wilayah DIHAPUS dari sidebar, dipindah ke legenda -->
     <div class="filter-group"><h3><span data-ico="building" data-size="14"></span>Lapisan Peta</h3>
       <div class="status-filters">
         <button id="btnDist" class="status-btn active" onclick="toggleLayer('dist')"><span class="status-dot dist"></span>Gardu Distribusi<span class="count-badge" id="countDist">0</span></button>
@@ -290,7 +316,6 @@
 
   <div class="legend-divider"></div>
   <div class="legend-section-title">Lapisan</div>
-  <!-- ✅ Batas Wilayah dipindah ke sini -->
   <label class="legend-toggle" title="Tampilkan/sembunyikan batas wilayah" for="toggleBW">
     <span class="legend-icon bw"></span>
     <span class="toggle-label">Batas Wilayah<span class="toggle-sub">Klik kelurahan = garis bergerak</span></span>
@@ -372,6 +397,7 @@ let activeBW=null;
 let notesError=false,distError=false,ghError=false,bwError=false,giError=false,sktmError=false,sktmUnresolved=0;
 let usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
+let searchMode='gardu';   // ✅ BARU: mode pencarian
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
 function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
@@ -405,13 +431,29 @@ function toggleLegend(){
 }
 function togglePulseGI(on){ showPulseGI=!!on; document.body.classList.toggle('no-pulse-gi',!showPulseGI); localStorage.setItem('denah_pulse_gi',showPulseGI?'on':'off'); }
 function togglePulseGH(on){ showPulseGH=!!on; document.body.classList.toggle('no-pulse-gh',!showPulseGH); localStorage.setItem('denah_pulse_gh',showPulseGH?'on':'off'); }
-
-// ✅ BARU: toggle Batas Wilayah (dipakai oleh switch di legenda)
 function toggleBWLayer(on){
   showBW=!!on;
   localStorage.setItem('denah_bw',showBW?'on':'off');
   if(bwLayer){ if(showBW) bwLayer.addTo(map); else { clearBW(); map.removeLayer(bwLayer); } }
   showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
+}
+
+// ✅ BARU: switch mode pencarian
+function setSearchMode(mode){
+  searchMode=mode;
+  document.getElementById('modeGardu').classList.toggle('active', mode==='gardu');
+  document.getElementById('modeSKTM').classList.toggle('active', mode==='sktm');
+  const hint=document.getElementById('searchHint');
+  const input=document.getElementById('searchInput');
+  if(mode==='gardu'){
+    hint.innerHTML='💡 Mode Gardu: tampilkan gardu yang cocok. Kabel SKTM tetap tampil normal.';
+    input.placeholder='Ketik nama/kode gardu, penyulang, alamat...';
+  } else {
+    hint.innerHTML='💡 Mode Kabel: ketik kode gardu (mis. KN21) → muncul semua kabel SKTM yang terhubung.';
+    input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
+  }
+  renderMarkers();
+  renderSKTM();
 }
 
 function applyStyleClass(key){ const c=document.getElementById('map').classList; Object.keys(STYLES).forEach(k=>c.remove('map-style-'+k)); c.add('map-style-'+key); }
@@ -505,23 +547,52 @@ function normSKTM(r){
   return { code, a, b, desc, src };
 }
 
-// ✅ Resolve ujung kabel. Ditambah normalisasi "ringan" (buang spasi & tanda baca)
-// untuk mengurangi kegagalan karena beda format.
+// ✅ BARU: resolveEndpoint dengan fuzzy match & normalisasi GH
 function resolveEndpoint(token){
   if(!token) return null;
-  const raw=String(token).trim();
-  const tu=raw.toUpperCase();
-  const norm=t=>t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  const nu=norm(raw);
+  const raw  = String(token).trim();
+  const tu   = raw.toUpperCase();
+  const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const nu   = norm(raw);
 
-  let g=distData.find(d=>(d.name||'').toUpperCase()===tu) || distData.find(d=>norm(d.name||'')===nu);
-  if(g) return {lat:g.lat,lng:g.lng,label:g.name,kind:'Gardu Distribusi'};
-  let h=ghData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu) || ghData.find(x=>norm(x.kode||'')===nu||norm(x.nama||'')===nu);
-  if(h) return {lat:h.lat,lng:h.lng,label:h.nama,kind:'Gardu Hubung'};
-  let gi=garduData.find(x=>(x.kode||'').toUpperCase()===tu||(x.nama||'').toUpperCase()===tu||('GI '+x.nama).toUpperCase()===tu) || garduData.find(x=>norm(x.kode||'')===nu||norm(x.nama||'')===nu);
-  if(gi) return {lat:gi.lat,lng:gi.lng,label:gi.nama,kind:'Gardu Induk'};
-  let byPeny=distData.find(d=>(d.penyulang||'').toUpperCase()===tu||norm(d.penyulang||'')===nu)||ghData.find(x=>(x.penyulang||'').toUpperCase()===tu||norm(x.penyulang||'')===nu);
-  if(byPeny) return {lat:byPeny.lat,lng:byPeny.lng,label:'Penyulang '+raw,kind:'Penyulang'};
+  // Safety-net normalisasi GH: GH276 <-> GH0276 <-> GH00276
+  let ghPad = tu, ghStrip = tu;
+  if(/^GH\d/.test(tu)){
+    const num = tu.slice(2);
+    ghPad   = 'GH' + num.padStart(4,'0');
+    ghStrip = tu.replace(/^GH0+/,'GH');
+  }
+
+  // 1) Gardu Distribusi — cocok persis / normalisasi
+  let g = distData.find(d => (d.name||'').toUpperCase()===tu || norm(d.name||'')===nu);
+  if(g) return {lat:g.lat, lng:g.lng, label:g.name, kind:'Gardu Distribusi'};
+
+  // 2) Gardu Hubung — persis + leading-zero safety-net
+  let h = ghData.find(x=>{
+    const k=(x.kode||'').toUpperCase(), n=(x.nama||'').toUpperCase();
+    return k===tu||n===tu||k===ghPad||n===ghPad||k===ghStrip||n===ghStrip;
+  });
+  if(h) return {lat:h.lat, lng:h.lng, label:h.nama, kind:'Gardu Hubung'};
+
+  // 3) Gardu Induk
+  let gi = garduData.find(x => (x.kode||'').toUpperCase()===tu || (x.nama||'').toUpperCase()===tu || ('GI '+x.nama).toUpperCase()===tu);
+  if(gi) return {lat:gi.lat, lng:gi.lng, label:gi.nama, kind:'Gardu Induk'};
+
+  // 4) Penyulang GD/GH — cocok persis
+  let byPeny = distData.find(d=>(d.penyulang||'').toUpperCase()===tu)
+            || ghData.find(x=>(x.penyulang||'').toUpperCase()===tu);
+  if(byPeny) return {lat:byPeny.lat, lng:byPeny.lng, label:'Penyulang '+raw, kind:'Penyulang'};
+
+  // 5) Fuzzy nama tempat → cari di ALAMAT / KAWASAN / NAME GD (khusus token >= 4 char)
+  if(raw.length>=4){
+    let fz = distData.find(d =>
+      (d.alamat||'').toUpperCase().includes(tu) ||
+      (d.kawasan||'').toUpperCase().includes(tu) ||
+      (d.name||'').toUpperCase().includes(tu)
+    );
+    if(fz) return {lat:fz.lat, lng:fz.lng, label:fz.name, kind:'Gardu Distribusi (alamat)'};
+  }
+
   return null;
 }
 
@@ -617,7 +688,15 @@ function renderSKTM(){
   sktmData.forEach(s=>{
     const p1=resolveEndpoint(s.a), p2=resolveEndpoint(s.b);
     if(!p1||!p2){ unresolved++; return; }
-    if(q){ const hay=(s.code+' '+s.a+' '+s.b+' '+(s.desc||'')).toLowerCase(); if(!hay.includes(q)) return; }
+
+    // ✅ LOGIKA: saat mode 'sktm', filter kabel; saat mode 'gardu', kabel tampil semua
+    let show=true;
+    if(searchMode==='sktm' && q){
+      const hay=(s.code+' '+s.a+' '+s.b+' '+(s.desc||'')).toLowerCase();
+      if(!hay.includes(q)) show=false;
+    }
+    if(!show) return;
+
     const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{
       color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true
     });
@@ -791,34 +870,49 @@ function renderMarkers(){
   document.getElementById('countProgress').textContent=cnt.progress;
   document.getElementById('countDone').textContent=cnt.done;
   const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
+
+  // ✅ LOGIKA: saat mode 'gardu', filter gardu; saat mode 'sktm', gardu tampil semua
+  const filterGardu = (item, hay) => {
+    if(searchMode==='gardu' && q){
+      return hay.toLowerCase().includes(q);
+    }
+    return true;
+  };
+
   garduData.forEach(g=>{
     if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
-    if(q){ const selfMatch=(g.nama+' '+g.kode).toLowerCase().includes(q); if(!selfMatch&&!visible.some(n=>n._gi===g)) return; }
+    const hay=g.nama+' '+g.kode;
+    if(!filterGardu(g,hay)) return;
     const m=L.marker([g.lat,g.lng],{icon:createGarduIcon(),zIndexOffset:100});
     m.bindPopup(createGarduPopup(g),{className:'custom-popup',maxWidth:320});
     m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-16]});
     garduLayer.addLayer(m);
   });
+
   let distShown=0;
   if(showDist){ distData.forEach(d=>{
       if(currentGarduFilter&&giKey(d.gi)!==giKey(currentGarduFilter)) return;
-      if(q){ const hay=[d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ').toLowerCase(); if(!hay.includes(q)) return; }
+      const hay=[d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
+      if(!filterGardu(d,hay)) return;
       const m=L.marker([d.lat,d.lng],{icon:createDistIcon(d.gi),zIndexOffset:50});
       m.bindPopup(createDistPopup(d),{className:'custom-popup',maxWidth:320});
       m.bindTooltip(esc(d.name),{direction:'top',offset:[0,-8]});
       distLayer.addLayer(m); distShown++;
     }); }
   document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
+
   let ghShown=0;
   if(showGH){ ghData.forEach(g=>{
       if(currentGarduFilter&&giKey(g.gi)!==giKey(currentGarduFilter)) return;
-      if(q){ const hay=[g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ').toLowerCase(); if(!hay.includes(q)) return; }
+      const hay=[g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ');
+      if(!filterGardu(g,hay)) return;
       const m=L.marker([g.lat,g.lng],{icon:createGHIcon(),zIndexOffset:75});
       m.bindPopup(createGHPopup(g),{className:'custom-popup',maxWidth:320});
       m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-10]});
       ghLayer.addLayer(m); ghShown++;
     }); }
   document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
+
   const groups=new Map(); let unplaced=0;
   visible.forEach(n=>{
     if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
@@ -886,6 +980,7 @@ function applyFilters(){
 function resetFilters(){
   currentFilter='all'; currentSearch=''; currentGarduFilter='';
   document.getElementById('searchInput').value=''; document.getElementById('garduFilter').value='';
+  setSearchMode('gardu');
   document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
   renderMarkers(); renderSKTM(); fitToData();
 }
