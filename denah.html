@@ -94,6 +94,19 @@
     @supports not selector(::-webkit-scrollbar){
       .sidebar,.legend{scrollbar-width:thin;scrollbar-color:var(--sb-thumb) var(--sb-track)}
     }
+    .search-box{position:relative;margin-top:8px}
+    .suggest{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;background:var(--panel-bg);
+      border:1px solid var(--panel-border);border-radius:14px;box-shadow:var(--shadow);padding:6px}
+    .suggest.show{display:block}
+    .sug-item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;cursor:pointer}
+    .sug-item.active,.sug-item:hover{background:var(--hover-bg)}
+    .sug-ico{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+    .sug-ico.round{border-radius:50%}
+    .sug-text{min-width:0;flex:1}
+    .sug-main{font-size:12.5px;font-weight:500;color:var(--panel-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sug-main b{font-weight:700;color:var(--accent)}
+    .sug-sub{font-size:10.5px;color:var(--panel-sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .sug-empty{padding:10px 8px;font-size:12px;color:var(--panel-sub)}
     .search-hint{display:flex;align-items:flex-start;gap:6px;font-size:10.5px;color:var(--panel-sub);margin-top:8px;line-height:1.45}
     .search-hint .ic{color:var(--accent);margin-top:1px}
 
@@ -291,9 +304,12 @@
         <button id="modeGardu" class="mode-btn active" onclick="setSearchMode('gardu')" title="Cari gardu (GI/GD/GH/penyulang)"><span data-ico="building" data-size="14"></span>Gardu</button>
         <button id="modeSKTM" class="mode-btn" onclick="setSearchMode('sktm')" title="Cari kabel SKTM (ketik kode gardu)"><span data-ico="bolt" data-size="14"></span>Kabel SKTM</button>
       </div>
-      <div class="field" style="margin-top:8px">
-        <span data-ico="search" data-size="15"></span>
-        <input type="text" id="searchInput" placeholder="Ketik kode/nama gardu...">
+      <div class="search-box">
+        <div class="field">
+          <span data-ico="search" data-size="15"></span>
+          <input type="text" id="searchInput" placeholder="Ketik kode/nama gardu..." autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="suggest">
+        </div>
+        <div class="suggest" id="suggest" role="listbox"></div>
       </div>
       <p id="searchHint" class="search-hint"><span data-ico="bulb" data-size="13"></span><span id="searchHintText">Mode Gardu: ketik kode/nama gardu, gardu yang cocok akan tampil.</span></p>
     </div>
@@ -471,7 +487,7 @@ function setSearchMode(mode){
   document.getElementById('modeSKTM').classList.toggle('active', mode==='sktm');
   const hint=document.getElementById('searchHintText');
   const input=document.getElementById('searchInput');
-  currentSearch=''; input.value='';
+  currentSearch=''; input.value=''; closeSuggest();
   clearTimeout(_searchT); clearTimeout(_flyT);
   if(mode==='gardu'){
     hint.textContent='Mode Gardu: ketik kode/nama gardu, gardu yang cocok tampil meski lapisan peta dimatikan. Kabel SKTM tetap normal.';
@@ -746,6 +762,14 @@ function makeEndpointMarker(p){
   return m;
 }
 
+function visibleBaseKeys(){
+  const s=new Set(), k=(a,b)=>a.toFixed(6)+','+b.toFixed(6);
+  const okGi=gi=>!currentGarduFilter||giKey(gi)===giKey(currentGarduFilter);
+  if(showGH) ghData.forEach(g=>{ if(okGi(g.gi)) s.add('GH|'+k(g.lat,g.lng)); });
+  if(showDist) distData.forEach(d=>{ if(okGi(d.gi)) s.add('GD|'+k(d.lat,d.lng)); });
+  garduData.forEach(g=>{ if(!currentGarduFilter||giKey(g.nama)===giKey(currentGarduFilter)||giKey(g.kode)===giKey(currentGarduFilter)) s.add('GI|'+k(g.lat,g.lng)); });
+  return s;
+}
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
@@ -754,7 +778,15 @@ function renderSKTM(){
   let drawn = 0, unresolved = 0;
   const drawnPts = [];
   const seenEp = new Set();
-  const addEp = p => { const k=p.lat+','+p.lng; if(seenEp.has(k)) return; seenEp.add(k); sktmFocusLayer.addLayer(makeEndpointMarker(p)); };
+  let visKeys = null;
+  const epType = p => p.kind==='Gardu Hubung'?'GH':(p.kind==='Gardu Induk'?'GI':'GD');
+  const addEp = p => {
+    const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
+    if(seenEp.has(key)) return; seenEp.add(key);
+    if(!visKeys) visKeys = visibleBaseKeys();
+    if(visKeys.has(key)) return;   // marker aslinya sudah tampil di lapisan biasa -> jangan ditumpuk
+    sktmFocusLayer.addLayer(makeEndpointMarker(p));
+  };
 
   let searchRegex = null;
   if(searchMode === 'sktm' && q){
@@ -852,6 +884,7 @@ async function loadData(){
   notesData.forEach(x=>{ x._gi=matchGI(x); });
   rebuildGIColorMap();
   buildEndpointIndex();
+  buildSuggestPool();
   populateGarduFilter();
   renderMarkers();
   renderSKTM();
@@ -1139,6 +1172,104 @@ document.getElementById('searchInput').addEventListener('input',e=>{
   clearTimeout(_searchT);
   _searchT=setTimeout(()=>{ renderMarkers(); renderSKTM(); }, 280);
 });
+
+/* ================= AUTOCOMPLETE PENCARIAN ================= */
+let _sugPool=[], _sugSktm=[], _sugResults=[], _sugIdx=-1;
+const sugKey=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^GH0+(?=\d)/,'GH');
+function buildSuggestPool(){
+  _sugPool=[]; const seen=new Set();
+  const add=(kind,eid,text,sub,col)=>{
+    text=String(text||'').trim(); if(!text) return;
+    const key=eid+'|'+text.toUpperCase(); if(seen.has(key)) return; seen.add(key);
+    _sugPool.push({kind,eid,text,u:text.toUpperCase(),n:sugKey(text),sub,col});
+  };
+  garduData.forEach((g,i)=>{ const sub='Gardu Induk'+(g.kode&&g.kode!==g.nama?' • '+g.kode:''); add('GI','gi'+i,g.nama,sub); add('GI','gi'+i,g.kode,sub); });
+  ghData.forEach((g,i)=>{ const sub='Gardu Hubung'+(g.kode&&g.kode!==g.nama?' • '+g.kode:'')+(g.gi?' • GI '+g.gi:''); add('GH','gh'+i,g.nama,sub); add('GH','gh'+i,g.kode,sub); });
+  distData.forEach((d,i)=>{ add('GD','gd'+i,d.name,'Gardu Distribusi'+(d.gi?' • GI '+d.gi:''),colorForGI(d.gi)); });
+  const cnt=new Map();
+  sktmData.forEach(x=>{ [x.a,x.b].forEach(t=>cnt.set(t,(cnt.get(t)||0)+1)); });
+  _sugSktm=[]; cnt.forEach((c,t)=>{ _sugSktm.push({kind:'SKTM',eid:'sk|'+t,text:t,u:t.toUpperCase(),n:sugKey(t),count:c}); });
+}
+function sugScore(it,q,qn){
+  if(it.u===q||(qn&&it.n===qn)) return 0;
+  const i=it.u.indexOf(q);
+  if(i===0) return 1;
+  if(qn&&it.n.startsWith(qn)) return 1;
+  if(i>0) return /[A-Z0-9]/.test(it.u[i-1])?3:2;
+  if(qn&&it.n.indexOf(qn)>=0) return 3;
+  return -1;
+}
+function computeSuggestions(raw){
+  const q=raw.trim().toUpperCase(); if(!q) return [];
+  const qn=sugKey(q);
+  const pool=searchMode==='sktm'?_sugSktm:_sugPool;
+  const best=new Map();
+  for(const it of pool){
+    const sc=sugScore(it,q,qn); if(sc<0) continue;
+    const prev=best.get(it.eid);
+    if(!prev||sc<prev.sc||(sc===prev.sc&&it.text.length<prev.it.text.length)) best.set(it.eid,{it,sc});
+  }
+  const arr=Array.from(best.values());
+  arr.sort((a,b)=>a.sc-b.sc||a.it.text.length-b.it.text.length||a.it.text.localeCompare(b.it.text,'id',{numeric:true}));
+  return arr.slice(0,7).map(x=>x.it);
+}
+function hlText(text,q){
+  q=q.trim(); const i=q?text.toUpperCase().indexOf(q.toUpperCase()):-1;
+  if(i<0) return esc(text);
+  return esc(text.slice(0,i))+'<b>'+esc(text.slice(i,i+q.length))+'</b>'+esc(text.slice(i+q.length));
+}
+function sugVisual(it){
+  if(it.kind==='GH') return {bg:'var(--gh-color)',sq:true};
+  if(it.kind==='GI') return {bg:'#14a2ba',sq:true};
+  if(it.kind==='SKTM') return {bg:'#F97316',sq:true};
+  return {bg:it.col||'#0284c7',sq:false};
+}
+function closeSuggest(){ const b=document.getElementById('suggest'); if(b) b.classList.remove('show'); _sugIdx=-1; }
+function renderSuggest(){
+  const box=document.getElementById('suggest'), q=document.getElementById('searchInput').value;
+  if(!q.trim()){ closeSuggest(); return; }
+  _sugResults=computeSuggestions(q); _sugIdx=-1;
+  let html='';
+  if(!_sugResults.length){
+    html='<div class="sug-empty">Tidak ada saran untuk "'+esc(q.trim())+'"</div>';
+  } else {
+    _sugResults.forEach((it,i)=>{
+      let sub=it.sub||'';
+      if(it.kind==='SKTM'){ const p=resolveEndpoint(it.text); sub=it.count+' kabel SKTM'+(p?' • '+p.kind:''); }
+      const v=sugVisual(it);
+      html+='<div class="sug-item" role="option" data-i="'+i+'"><span class="sug-ico'+(v.sq?'':' round')+'" style="background:'+v.bg+'">'+ico('bolt',15)+'</span>'
+        +'<div class="sug-text"><div class="sug-main">'+hlText(it.text,q)+'</div><div class="sug-sub">'+esc(sub)+'</div></div></div>';
+    });
+  }
+  box.innerHTML=html; box.classList.add('show');
+}
+function setSugActive(i){
+  const items=document.querySelectorAll('#suggest .sug-item');
+  items.forEach(el=>el.classList.remove('active'));
+  _sugIdx=i; if(i>=0&&items[i]) items[i].classList.add('active');
+}
+function pickSuggest(i){
+  const it=_sugResults[i]; if(!it) return;
+  const input=document.getElementById('searchInput');
+  input.value=it.text; currentSearch=it.text;
+  clearTimeout(_searchT); closeSuggest();
+  renderMarkers(); renderSKTM();
+}
+(function initSuggest(){
+  const input=document.getElementById('searchInput'), box=document.getElementById('suggest');
+  input.addEventListener('input',renderSuggest);
+  input.addEventListener('focus',()=>{ if(input.value.trim()) renderSuggest(); });
+  input.addEventListener('keydown',e=>{
+    const open=box.classList.contains('show'), n=_sugResults.length;
+    if(e.key==='ArrowDown'&&open&&n){ e.preventDefault(); setSugActive((_sugIdx+1)%n); }
+    else if(e.key==='ArrowUp'&&open&&n){ e.preventDefault(); setSugActive(_sugIdx<=0?n-1:_sugIdx-1); }
+    else if(e.key==='Enter'){ if(open&&_sugIdx>=0){ e.preventDefault(); pickSuggest(_sugIdx); } else closeSuggest(); }
+    else if(e.key==='Escape'){ closeSuggest(); }
+  });
+  box.addEventListener('mousedown',e=>{ e.preventDefault(); const el=e.target.closest('.sug-item'); if(el) pickSuggest(+el.dataset.i); });
+  box.addEventListener('mousemove',e=>{ const el=e.target.closest('.sug-item'); if(el&&+el.dataset.i!==_sugIdx) setSugActive(+el.dataset.i); });
+  document.addEventListener('mousedown',e=>{ if(!e.target.closest('.search-box')) closeSuggest(); });
+})();
 
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
