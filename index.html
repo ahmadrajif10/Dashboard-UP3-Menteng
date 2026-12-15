@@ -56,7 +56,7 @@
       0%   { transform: scale(1);   opacity: 0.85; }
       100% { transform: scale(5.5); opacity: 0; }
     }
-      .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
+    .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
     .ne-in:focus{outline:none;border-color:#14a2ba;box-shadow:0 0 0 3px rgba(20,162,186,.2);background:#fff}
     .ne-in[readonly]{background:#f1f5f9;color:#64748b}
     .ne-lb{display:block;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.25rem}
@@ -83,7 +83,6 @@
       <a href="#overview" onclick="setActiveMenu(this)" class="nav-link active flex items-center gap-3 px-4 py-3 rounded-xl bg-white/20 text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard Utama</a>
       <a href="#analytics" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Visualisasi & Analitik</a>
       <a href="#data-table" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>Data Detail Gangguan</a>
-      <!-- Ikon Single Line Diagram (Skema Jaringan / Busbar & Cabang) -->
       <a href="#sld" onclick="openSLDModal()" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4M4 7h16M7 7v4m10-4v4"/>
@@ -93,7 +92,6 @@
         </svg>
         Single Line Diagram
       </a>
-      <!-- Menu Peta Jaringan -->
       <a href="denah.html" target="_blank" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
@@ -315,7 +313,7 @@
           <div><label class="ne-lb">Gardu Induk <span class="text-rose-500">*</span></label><input id="ne_gi" list="dlGI" class="ne-in" placeholder="mis. KEBON SIRIH"><datalist id="dlGI"></datalist></div>
           <div><label class="ne-lb">Tgl GGN</label><input id="ne_tgl" type="date" class="ne-in"></div>
           <div><label class="ne-lb">Jenis GGN</label><input id="ne_jenis" list="dlJenis" class="ne-in" placeholder="mis. SKTM"><datalist id="dlJenis"><option value="SKTM"><option value="SUTM"><option value="SKTR"><option value="GARDU"></datalist></div>
-          <div><label class="ne-lb">Segmen <span class="text-rose-500">*</span></label><input id="ne_segmen" class="ne-in" placeholder="mis. KS72-GH41"><p class="text-[10px] text-slate-400 mt-1 leading-snug">Format A-B. Pin berkedip muncul di kedua ujung (kode gardu) pada diagram.</p></div>
+          <div><label class="ne-lb">Segmen <span class="text-rose-500">*</span></label><input id="ne_segmen" class="ne-in" placeholder="mis. KS72-GH41"><p class="text-[10px] text-slate-400 mt-1 leading-snug">Format A-B. Pin berkedip muncul di ujung yang bukan GI/GH pada diagram.</p></div>
           <div><label class="ne-lb">Estimasi Selesai</label><input id="ne_est" type="date" class="ne-in"></div>
           <div><label class="ne-lb">Tindak Lanjut</label><input id="ne_tindak" list="dlTindak" class="ne-in" placeholder="mis. Proses Izin"><datalist id="dlTindak"><option value="Proses Izin"><option value="Proses Gali"><option value="Proses Jointing"><option value="Rencana Relokasi TG5"><option value="Rencana Komisioning TG2"></datalist></div>
           <div class="sm:col-span-2"><label class="ne-lb">Lokasi Gangguan</label><input id="ne_lokasi" class="ne-in" placeholder="mis. Jl. HR. Rasuna Said (Halte Kuningan 1)"></div>
@@ -327,7 +325,6 @@
           <div class="sm:col-span-2"><label class="ne-lb">Progres Pekerjaan</label><textarea id="ne_progres" rows="3" class="ne-in" placeholder="mis. Terdampak Proyek MRT"></textarea></div>
         </div>
         <div class="flex justify-end gap-2 mt-5"><button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button><button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button></div>
-      
       </div>
     </div>
   </div>
@@ -357,7 +354,7 @@
     let charts={lokasi:null,penyebab:null,gi:null}, refreshTimer=null;
     let panZoom=null, sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
     let svgLoaded=false, svgPromise=null;
-    let pinStatusFilter='all', pinsHidden=false;   // ✅ pinsHidden=false agar pin langsung muncul
+    let pinStatusFilter='all', pinsHidden=false;
     let sldPinR=9, sldIndex=null, wheelMode='pan', hDragging=false, sldSearchT=null, pulseT=null, notesOpen=false, pullBusy=false, RZ_TOTAL=null, clampOn=false, scaleK=null, offX=0, offY=0, sldBounds=null;
 
     let notes = {};
@@ -374,7 +371,6 @@
       return svg.querySelector('#sld-content') || svg.querySelector('g.viewport') || svg.querySelector('g') || svg;
     }
     function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-
 
     /* ===== Tahap status (sesuai legenda di sheet) ===== */
     const STAGES = {
@@ -408,6 +404,17 @@
       if(!a.length && n.kode) a=[String(n.kode).trim()];
       return a.slice(0,2);
     }
+
+    /* =====================================================================
+       ✅ BARU: Token GI / GH… TIDAK boleh diberi pulse marker
+       ===================================================================== */
+    function isSkippedTok(tok){
+      const t=String(tok||'').trim().toUpperCase();
+      return t==='GI' || t==='GH' || /^GH\d/.test(t) || /^GI\d/.test(t);
+    }
+    // Ujung segmen yang layak dipin (GI/GH dibuang)
+    function pinEnds(n){ return segEnds(n).filter(t=>!isSkippedTok(t)); }
+
     function normNoteRow(r,i){
       if(!r||typeof r!=='object') return null;
       const o={}; Object.keys(r).forEach(k=>{ o[String(k).toLowerCase().replace(/[^a-z0-9]/g,'')]=r[k]; });
@@ -1103,8 +1110,7 @@
     }
 
     /* =====================================================================
-       ✅ PERBAIKAN: drawMarkers() — sekarang benar-benar MEMBUAT PIN
-       (sebelumnya hanya cleanup, sehingga pin tidak pernah muncul)
+       ✅ drawMarkers() — pin hanya dibuat untuk ujung yang BUKAN GI/GH
        ===================================================================== */
     function drawMarkers(){
       document.querySelectorAll('.sld-pin').forEach(el=>el.remove());
@@ -1117,7 +1123,7 @@
       const cache={}, used={}, miss=[];
       getAllNotes().forEach(n=>{
         if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
-        segEnds(n).forEach(tok=>{
+        pinEnds(n).forEach(tok=>{   // ✅ pakai pinEnds (GI/GH dibuang)
           const ck=(/^gi$/i.test(tok)?'GI@'+n.gardu:tok).toUpperCase();
           if(!(ck in cache)) cache[ck]=resolveTokenPos(tok,n);
           const pos=cache[ck];
@@ -1175,11 +1181,14 @@
       updateKodeNavUI();
     }
 
+    /* =====================================================================
+       ✅ locateNoteByKode() — pakai pinEnds (GI/GH dibuang)
+       ===================================================================== */
     function locateNoteByKode(n, tok){
       if(!n) return;
-      let kode = String(tok || n.kode || n.segmenA || '').trim();
-      if(/^gi$/i.test(kode)) kode = String(n.gardu||'').replace(/^GI\s*/i,'').trim();
-      if(!kode){ toast('Catatan ini belum punya Kode Gardu — isi dulu agar bisa dilacak di SVG'); return; }
+      let kode = String(tok||'').trim();
+      if(!kode || isSkippedTok(kode)) kode = pinEnds(n)[0] || '';
+      if(!kode){ toast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin di diagram'); return; }
       if(!panZoom || !getSvg()){ toast('Diagram belum siap'); return; }
       try {
         const matches = svgMatchesForKode(kode);
@@ -1242,10 +1251,13 @@
       }
     }
 
+    /* =====================================================================
+       ✅ openNoteCtx() — "Lihat di SLD" pakai pinEnds
+       ===================================================================== */
     function openNoteCtx(x,y,n){
       openCtx(x,y,[
         { label:'Update status/note', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>', onClick:()=>openNoteEdit(n.x,n.y,'note',n.id) },
-        { label:'Lihat di SLD', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>', onClick:()=>{ showKodeNav(n.kode||n.segmenA, n.id); locateNoteByKode(n); } },
+        { label:'Lihat di SLD', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>', onClick:()=>{ const k=pinEnds(n)[0]; if(!k){ toast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin'); return; } showKodeNav(k, n.id); locateNoteByKode(n, k); } },
         '-',
         { label:'Hapus', danger:true, icon:'<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>', onClick:()=>deleteNote(n.id).then(ok=>toast(ok?'Terhapus di spreadsheet':'Gagal sinkron')) }
       ]);
@@ -1275,9 +1287,7 @@
     }
 
     /* =====================================================================
-       ✅ PERBAIKAN: renderNoteList() — tampilkan field baru dari
-       LAPORAN PROGRES SIAGA 1 (statusLabel, segmen, lokasi, tindak, progres,
-       pelaksana, risiko, megger)
+       ✅ renderNoteList() — tampilkan field LAPORAN PROGRES SIAGA 1
        ===================================================================== */
     function renderNoteList(){
       const box=document.getElementById('noteList'), cnt=document.getElementById('noteCount');
@@ -1323,6 +1333,9 @@
       }).join('');
     }
 
+    /* =====================================================================
+       ✅ IIFE noteList — klik item pakai pinEnds
+       ===================================================================== */
     (function(){
       const box=document.getElementById('noteList');
       const chevDown = '<svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
@@ -1349,8 +1362,10 @@
         const it=e.target.closest('[data-note]'); if(!it) return;
         const f=findNote(it.dataset.note); if(!f) return;
         if(!panZoom){ toast('Diagram belum dimuat'); return; }
-        showKodeNav(f.n.kode||f.n.segmenA, f.n.id);
-        locateNoteByKode(f.n);
+        const keep = pinEnds(f.n);
+        if(!keep.length){ toast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin'); return; }
+        showKodeNav(keep[0], f.n.id);
+        locateNoteByKode(f.n, keep[0]);
       });
       box.addEventListener('contextmenu',e=>{
         const it=e.target.closest('[data-note]'); if(!it) return;
@@ -1422,6 +1437,10 @@
       const end=()=>{ drag=null; };
       handle.addEventListener('pointerup',end); handle.addEventListener('pointercancel',end);
     })();
+
+    /* =====================================================================
+       ✅ saveNoteEdit() — posisi pin pakai pinEnds, payload pakai allEnds
+       ===================================================================== */
     function saveNoteEdit(){
       const v=id=>document.getElementById(id).value.trim();
       const penyulang=v('ne_penyulang'), gardu=v('ne_gi'), segmen=v('ne_segmen');
@@ -1432,7 +1451,7 @@
       }
       const stg=+v('ne_status')||1, S=STAGES[stg];
       const progres=v('ne_progres');
-      const tmp={segmen,kode:''}; const ends=segEnds(tmp);
+      const tmp={segmen}; const allEnds=segEnds(tmp), ends=pinEnds(tmp);
       const pos=ends.length?resolveTokenPos(ends[0],{gardu}):null;
       const payload={
         no:v('ne_no'), penyulang, gardu, tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
@@ -1440,7 +1459,7 @@
         lokasiGangguan:v('ne_lokasi'), pelaksana:v('ne_pelaksana'), risiko:v('ne_risiko'),
         hasilMegger:v('ne_megger'), progresPekerjaan:progres,
         statusKode:stg, status:S.group, statusLabel:S.label,
-        text:progres||v('ne_lokasi'), kode:ends[0]||'', segmenA:ends[0]||'', segmenB:ends[1]||'',
+        text:progres||v('ne_lokasi'), kode:allEnds[0]||'', segmenA:allEnds[0]||'', segmenB:allEnds[1]||'',
         x:pos?pos.x:sldEditPos.x, y:pos?pos.y:sldEditPos.y
       };
       const p = editingNoteId ? updateNote(editingNoteId, payload) : addNote({ ...payload, type:'note' });
@@ -1463,11 +1482,6 @@
       URL.revokeObjectURL(url);
     }
 
-    /* =====================================================================
-       ✅ PERBAIKAN: exportNotesCSV() — tambah kolom baru dari LAPORAN
-       PROGRES SIAGA 1 (segmen, status label, lokasi, tindak, progres,
-       pelaksana, risiko, megger)
-       ===================================================================== */
     function exportNotesCSV(){
       const rows=getAllNotes();
       if(!rows.length){ toast('Belum ada catatan untuk di-export'); return; }
