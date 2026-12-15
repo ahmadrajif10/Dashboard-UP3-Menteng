@@ -95,7 +95,6 @@
     .select-wrap select{padding-right:36px;cursor:pointer;font-weight:500;background-image:none}
     .select-wrap select:hover{border-color:var(--accent)}
 
-    /* ===== Toggle Mode Pencarian ===== */
     .search-mode-toggle{
       display:flex;gap:6px;background:var(--input-bg);padding:4px;border-radius:10px;
       border:1px solid var(--panel-border);
@@ -263,7 +262,6 @@
 </div>
 <div class="panel" id="panel">
   <div class="sidebar" id="sidebar">
-    <!-- ✅ Toggle Mode Pencarian -->
     <div class="filter-group">
       <h3><span data-ico="search" data-size="14"></span>Pencarian</h3>
       <div class="search-mode-toggle">
@@ -397,7 +395,7 @@ let activeBW=null;
 let notesError=false,distError=false,ghError=false,bwError=false,giError=false,sktmError=false,sktmUnresolved=0;
 let usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
-let searchMode='gardu';   // ✅ BARU: mode pencarian
+let searchMode='gardu';
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
 function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
@@ -438,18 +436,18 @@ function toggleBWLayer(on){
   showToast(showBW?'Batas wilayah ditampilkan':'Batas wilayah disembunyikan',2000);
 }
 
-// ✅ BARU: switch mode pencarian
 function setSearchMode(mode){
   searchMode=mode;
   document.getElementById('modeGardu').classList.toggle('active', mode==='gardu');
   document.getElementById('modeSKTM').classList.toggle('active', mode==='sktm');
   const hint=document.getElementById('searchHint');
   const input=document.getElementById('searchInput');
+  currentSearch=''; input.value='';
   if(mode==='gardu'){
-    hint.innerHTML='💡 Mode Gardu: tampilkan gardu yang cocok. Kabel SKTM tetap tampil normal.';
-    input.placeholder='Ketik nama/kode gardu, penyulang, alamat...';
+    hint.innerHTML='💡 Mode Gardu: ketik kode/nama gardu → tampilkan gardu yang cocok (eksak). Kabel SKTM tetap tampil normal.';
+    input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
   } else {
-    hint.innerHTML='💡 Mode Kabel: ketik kode gardu (mis. KN21) → muncul semua kabel SKTM yang terhubung.';
+    hint.innerHTML='💡 Mode Kabel: ketik kode gardu (mis. KN21) → muncul kabel SKTM yang ujungnya persis KN21 (bukan KN211/KN213).';
     input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
   }
   renderMarkers();
@@ -547,7 +545,6 @@ function normSKTM(r){
   return { code, a, b, desc, src };
 }
 
-// ✅ BARU: resolveEndpoint dengan fuzzy match & normalisasi GH
 function resolveEndpoint(token){
   if(!token) return null;
   const raw  = String(token).trim();
@@ -555,7 +552,6 @@ function resolveEndpoint(token){
   const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const nu   = norm(raw);
 
-  // Safety-net normalisasi GH: GH276 <-> GH0276 <-> GH00276
   let ghPad = tu, ghStrip = tu;
   if(/^GH\d/.test(tu)){
     const num = tu.slice(2);
@@ -563,27 +559,22 @@ function resolveEndpoint(token){
     ghStrip = tu.replace(/^GH0+/,'GH');
   }
 
-  // 1) Gardu Distribusi — cocok persis / normalisasi
   let g = distData.find(d => (d.name||'').toUpperCase()===tu || norm(d.name||'')===nu);
   if(g) return {lat:g.lat, lng:g.lng, label:g.name, kind:'Gardu Distribusi'};
 
-  // 2) Gardu Hubung — persis + leading-zero safety-net
   let h = ghData.find(x=>{
     const k=(x.kode||'').toUpperCase(), n=(x.nama||'').toUpperCase();
     return k===tu||n===tu||k===ghPad||n===ghPad||k===ghStrip||n===ghStrip;
   });
   if(h) return {lat:h.lat, lng:h.lng, label:h.nama, kind:'Gardu Hubung'};
 
-  // 3) Gardu Induk
   let gi = garduData.find(x => (x.kode||'').toUpperCase()===tu || (x.nama||'').toUpperCase()===tu || ('GI '+x.nama).toUpperCase()===tu);
   if(gi) return {lat:gi.lat, lng:gi.lng, label:gi.nama, kind:'Gardu Induk'};
 
-  // 4) Penyulang GD/GH — cocok persis
   let byPeny = distData.find(d=>(d.penyulang||'').toUpperCase()===tu)
             || ghData.find(x=>(x.penyulang||'').toUpperCase()===tu);
   if(byPeny) return {lat:byPeny.lat, lng:byPeny.lng, label:'Penyulang '+raw, kind:'Penyulang'};
 
-  // 5) Fuzzy nama tempat → cari di ALAMAT / KAWASAN / NAME GD (khusus token >= 4 char)
   if(raw.length>=4){
     let fz = distData.find(d =>
       (d.alamat||'').toUpperCase().includes(tu) ||
@@ -683,31 +674,49 @@ function clearBW(){ if(activeBW){ activeBW.setStyle(bwStyle()); if(activeBW._pat
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
-  const q=currentSearch.trim().toLowerCase();
-  let drawn=0, unresolved=0;
-  sktmData.forEach(s=>{
-    const p1=resolveEndpoint(s.a), p2=resolveEndpoint(s.b);
-    if(!p1||!p2){ unresolved++; return; }
+  const q = currentSearch.trim();
+  let drawn = 0, unresolved = 0;
+  const drawnPts = [];
 
-    // ✅ LOGIKA: saat mode 'sktm', filter kabel; saat mode 'gardu', kabel tampil semua
-    let show=true;
-    if(searchMode==='sktm' && q){
-      const hay=(s.code+' '+s.a+' '+s.b+' '+(s.desc||'')).toLowerCase();
-      if(!hay.includes(q)) show=false;
+  let searchRegex = null;
+  if(searchMode === 'sktm' && q){
+    try {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      searchRegex = new RegExp('\\b' + escaped + '\\b', 'i');
+    } catch(e){ searchRegex = null; }
+  }
+
+  sktmData.forEach(s => {
+    const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
+    if(!p1 || !p2){ unresolved++; return; }
+
+    let show = true;
+    if(searchMode === 'sktm' && searchRegex){
+      const hay = s.code + ' ' + s.a + ' ' + s.b;
+      if(!searchRegex.test(hay)) show = false;
     }
     if(!show) return;
 
-    const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{
-      color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true
+    const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {
+      color: '#F97316', weight: 2.5, opacity: .92,
+      dashArray: '8 6', className: 'sktm-flow', interactive: true
     });
-    line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
-    line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
+    line.bindTooltip(esc(s.a) + '  ↔  ' + esc(s.b), {sticky:true, direction:'center'});
+    line.bindPopup(sktmPopup(s, p1, p2), {className:'custom-popup', maxWidth:340});
     sktmLayer.addLayer(line);
+    drawnPts.push([p1.lat, p1.lng], [p2.lat, p2.lng]);
     drawn++;
   });
-  sktmUnresolved=unresolved;
-  document.getElementById('countSKTM').textContent = showSKTM? drawn+'/'+sktmData.length : sktmData.length;
+
+  sktmUnresolved = unresolved;
+  document.getElementById('countSKTM').textContent = showSKTM ? drawn+'/'+sktmData.length : sktmData.length;
   updateNotice();
+
+  if(searchMode === 'sktm' && q && drawnPts.length){
+    const bounds = L.latLngBounds(drawnPts);
+    const pad = drawn === 1 ? 120 : 80;
+    map.flyToBounds(bounds, {padding:[pad,pad], maxZoom:16, duration:1.0});
+  }
 }
 function sktmPopup(s,p1,p2){
   return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:#F97316">'+ico('bolt',20)+'</div>'
@@ -862,69 +871,87 @@ function baseNotes(){
 }
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
-  const q=currentSearch.trim().toLowerCase();
-  const base=baseNotes();
-  const cnt={open:0,progress:0,done:0}; base.forEach(n=>cnt[n.status]++);
-  document.getElementById('countAll').textContent=base.length;
-  document.getElementById('countOpen').textContent=cnt.open;
-  document.getElementById('countProgress').textContent=cnt.progress;
-  document.getElementById('countDone').textContent=cnt.done;
-  const visible=base.filter(n=>currentFilter==='all'||n.status===currentFilter);
+  const q = currentSearch.trim();
+  const base = baseNotes();
+  const cnt = {open:0, progress:0, done:0};
+  base.forEach(n => cnt[n.status]++);
+  document.getElementById('countAll').textContent = base.length;
+  document.getElementById('countOpen').textContent = cnt.open;
+  document.getElementById('countProgress').textContent = cnt.progress;
+  document.getElementById('countDone').textContent = cnt.done;
+  const visible = base.filter(n => currentFilter==='all' || n.status===currentFilter);
 
-  // ✅ LOGIKA: saat mode 'gardu', filter gardu; saat mode 'sktm', gardu tampil semua
-  const filterGardu = (item, hay) => {
-    if(searchMode==='gardu' && q){
-      return hay.toLowerCase().includes(q);
-    }
-    return true;
+  let searchRegex = null;
+  if(searchMode === 'gardu' && q){
+    try {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      searchRegex = new RegExp('\\b' + escaped + '\\b', 'i');
+    } catch(e){ searchRegex = null; }
+  }
+  const filterGardu = (hay) => {
+    if(searchMode !== 'gardu' || !searchRegex) return true;
+    return searchRegex.test(hay);
   };
 
-  garduData.forEach(g=>{
-    if(currentGarduFilter&&giKey(g.nama)!==giKey(currentGarduFilter)&&giKey(g.kode)!==giKey(currentGarduFilter)) return;
-    const hay=g.nama+' '+g.kode;
-    if(!filterGardu(g,hay)) return;
-    const m=L.marker([g.lat,g.lng],{icon:createGarduIcon(),zIndexOffset:100});
-    m.bindPopup(createGarduPopup(g),{className:'custom-popup',maxWidth:320});
-    m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-16]});
+  const garduPts = [];
+  garduData.forEach(g => {
+    if(currentGarduFilter && giKey(g.nama)!==giKey(currentGarduFilter) && giKey(g.kode)!==giKey(currentGarduFilter)) return;
+    const hay = g.nama + ' ' + g.kode;
+    if(!filterGardu(hay)) return;
+    const m = L.marker([g.lat,g.lng], {icon:createGarduIcon(), zIndexOffset:100});
+    m.bindPopup(createGarduPopup(g), {className:'custom-popup', maxWidth:320});
+    m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-16]});
     garduLayer.addLayer(m);
+    garduPts.push([g.lat, g.lng]);
   });
 
-  let distShown=0;
-  if(showDist){ distData.forEach(d=>{
-      if(currentGarduFilter&&giKey(d.gi)!==giKey(currentGarduFilter)) return;
-      const hay=[d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
-      if(!filterGardu(d,hay)) return;
-      const m=L.marker([d.lat,d.lng],{icon:createDistIcon(d.gi),zIndexOffset:50});
-      m.bindPopup(createDistPopup(d),{className:'custom-popup',maxWidth:320});
-      m.bindTooltip(esc(d.name),{direction:'top',offset:[0,-8]});
+  let distShown = 0; const distPts = [];
+  if(showDist){ distData.forEach(d => {
+      if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
+      const hay = [d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
+      if(!filterGardu(hay)) return;
+      const m = L.marker([d.lat,d.lng], {icon:createDistIcon(d.gi), zIndexOffset:50});
+      m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
       distLayer.addLayer(m); distShown++;
+      distPts.push([d.lat, d.lng]);
     }); }
-  document.getElementById('countDist').textContent=showDist?distShown+'/'+distData.length:distData.length;
+  document.getElementById('countDist').textContent = showDist ? distShown+'/'+distData.length : distData.length;
 
-  let ghShown=0;
-  if(showGH){ ghData.forEach(g=>{
-      if(currentGarduFilter&&giKey(g.gi)!==giKey(currentGarduFilter)) return;
-      const hay=[g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ');
-      if(!filterGardu(g,hay)) return;
-      const m=L.marker([g.lat,g.lng],{icon:createGHIcon(),zIndexOffset:75});
-      m.bindPopup(createGHPopup(g),{className:'custom-popup',maxWidth:320});
-      m.bindTooltip(esc(g.nama),{direction:'top',offset:[0,-10]});
+  let ghShown = 0; const ghPts = [];
+  if(showGH){ ghData.forEach(g => {
+      if(currentGarduFilter && giKey(g.gi)!==giKey(currentGarduFilter)) return;
+      const hay = [g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ');
+      if(!filterGardu(hay)) return;
+      const m = L.marker([g.lat,g.lng], {icon:createGHIcon(), zIndexOffset:75});
+      m.bindPopup(createGHPopup(g), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-10]});
       ghLayer.addLayer(m); ghShown++;
+      ghPts.push([g.lat, g.lng]);
     }); }
-  document.getElementById('countGH').textContent=showGH?ghShown+'/'+ghData.length:ghData.length;
+  document.getElementById('countGH').textContent = showGH ? ghShown+'/'+ghData.length : ghData.length;
 
-  const groups=new Map(); let unplaced=0;
-  visible.forEach(n=>{
-    if(n.lat!=null&&n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
+  const groups = new Map(); let unplaced = 0;
+  visible.forEach(n => {
+    if(n.lat!=null && n.lng!=null){ addNoteMarker(n,n.lat,n.lng,0,0); return; }
     if(n._gi){ if(!groups.has(n._gi)) groups.set(n._gi,[]); groups.get(n._gi).push(n); return; }
     unplaced++;
   });
-  groups.forEach((list,g)=>{ list.forEach((n,i)=>{
-      const ring=Math.floor(i/8), inRing=Math.min(8,list.length-ring*8), j=i%8;
-      const ang=(j*2*Math.PI/inRing)-Math.PI/2+ring*0.4, rad=32+24*ring;
-      addNoteMarker(n,g.lat,g.lng,Math.round(Math.cos(ang)*rad),Math.round(Math.sin(ang)*rad));
+  groups.forEach((list,g) => { list.forEach((n,i) => {
+      const ring = Math.floor(i/8), inRing = Math.min(8, list.length-ring*8), j = i%8;
+      const ang = (j*2*Math.PI/inRing) - Math.PI/2 + ring*0.4, rad = 32+24*ring;
+      addNoteMarker(n, g.lat, g.lng, Math.round(Math.cos(ang)*rad), Math.round(Math.sin(ang)*rad));
     }); });
   updateNotice(unplaced);
+
+  if(searchMode === 'gardu' && q){
+    const allPts = [...garduPts, ...distPts, ...ghPts];
+    if(allPts.length){
+      const bounds = L.latLngBounds(allPts);
+      const pad = allPts.length === 1 ? 120 : 80;
+      map.flyToBounds(bounds, {padding:[pad,pad], maxZoom:16, duration:1.0});
+    }
+  }
 }
 function addNoteMarker(n,lat,lng,dx,dy){
   const m=L.marker([lat,lng],{icon:createNoteIcon(n.status,dx,dy),zIndexOffset:500});
