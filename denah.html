@@ -390,6 +390,7 @@ function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,
 let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
 let garduData=[],notesData=[],distData=[],ghData=[],sktmData=[];
 let distLayer,notesLayer,garduLayer,ghLayer,bwLayer,sktmLayer;
+let sktmFocusLayer;   // ✅ BARU: layer ringan untuk hasil pencarian SKTM (force-show + ujung)
 let showDist=true,showGH=true,showBW=true,showSKTM=true,showPulseGI=true,showPulseGH=true,legendOpen=true;
 let activeBW=null;
 let notesError=false,distError=false,ghError=false,bwError=false,giError=false,sktmError=false,sktmUnresolved=0;
@@ -397,10 +398,9 @@ let usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
 let searchMode='gardu';
 
-// ✅ PERFORMA: cache & timer
-let _epIndex=null;        // Map: token → endpoint (O(1) lookup)
-let _searchT=null;        // debounce timer search
-let _flyT=null;           // throttle timer fly-to
+let _epIndex=null;
+let _searchT=null;
+let _flyT=null;
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
 function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
@@ -453,7 +453,7 @@ function setSearchMode(mode){
     hint.innerHTML='💡 Mode Gardu: ketik kode/nama gardu → tampilkan gardu yang cocok (eksak). Kabel SKTM tetap tampil normal.';
     input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
   } else {
-    hint.innerHTML='💡 Mode Kabel: ketik kode gardu (mis. KN21) → muncul kabel SKTM yang ujungnya persis KN21 (bukan KN211/KN213).';
+    hint.innerHTML='💡 Mode Kabel: ketik kode gardu (mis. KN21) → muncul kabel SKTM + 2 gardu ujungnya, meski lapisan peta dimatikan.';
     input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
   }
   renderMarkers();
@@ -552,33 +552,29 @@ function normSKTM(r){
 }
 
 /* =====================================================================
-   ✅ PERFORMA: INDEX MAP O(1) untuk resolveEndpoint
+   INDEX MAP O(1) untuk resolveEndpoint
    ===================================================================== */
 function buildEndpointIndex(){
   _epIndex=new Map();
   const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const put=(key,val)=>{ if(key && !_epIndex.has(key)) _epIndex.set(key,val); };
 
-  // Gardu Distribusi
   distData.forEach(d=>{
-    const v={lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi'};
+    const v={lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi',gi:d.gi};
     put(d.name&&d.name.toUpperCase(),v);
     put(norm(d.name),v);
   });
-  // Gardu Hubung (kode + nama)
   ghData.forEach(g=>{
-    const v={lat:g.lat,lng:g.lng,label:g.nama,kind:'Gardu Hubung'};
+    const v={lat:g.lat,lng:g.lng,label:g.nama,kind:'Gardu Hubung',gi:g.gi};
     put(g.kode&&g.kode.toUpperCase(),v);
     put(g.nama&&g.nama.toUpperCase(),v);
     put(norm(g.kode),v);
     put(norm(g.nama),v);
-    // Safety-net leading zero: GH0080 <-> GH80
     if(g.kode && /^GH0+\d/i.test(g.kode)){
       const stripped = g.kode.toUpperCase().replace(/^GH0+/,'GH');
       put(stripped,v); put(norm(stripped),v);
     }
   });
-  // Gardu Induk
   garduData.forEach(g=>{
     const v={lat:g.lat,lng:g.lng,label:g.nama,kind:'Gardu Induk'};
     put(g.kode&&g.kode.toUpperCase(),v);
@@ -588,14 +584,12 @@ function buildEndpointIndex(){
     put('GI'+norm(g.nama),v);
     put(('GI '+g.nama).toUpperCase(),v);
   });
-  // Penyulang GD
   distData.forEach(d=>{
     if(d.penyulang){
       const v={lat:d.lat,lng:d.lng,label:'Penyulang '+d.penyulang,kind:'Penyulang'};
       put(d.penyulang.toUpperCase(),v); put(norm(d.penyulang),v);
     }
   });
-  // Penyulang GH
   ghData.forEach(g=>{
     if(g.penyulang){
       const v={lat:g.lat,lng:g.lng,label:'Penyulang '+g.penyulang,kind:'Penyulang'};
@@ -604,7 +598,6 @@ function buildEndpointIndex(){
   });
 }
 
-// ✅ resolveEndpoint: O(1) via index, fallback fuzzy alamat
 function resolveEndpoint(token){
   if(!token) return null;
   const raw=String(token).trim();
@@ -614,7 +607,6 @@ function resolveEndpoint(token){
   if(_epIndex){
     let hit=_epIndex.get(raw.toUpperCase()) || _epIndex.get(norm(raw));
     if(hit) return hit;
-    // Safety-net leading zero GH
     if(/^GH\d/i.test(raw)){
       const num=raw.slice(2);
       const pad='GH'+num.padStart(4,'0');
@@ -625,12 +617,11 @@ function resolveEndpoint(token){
     }
   }
 
-  // Fuzzy alamat/kawasan (hanya token >=4 char)
   if(raw.length>=4){
     const U=raw.toUpperCase();
     for(const d of distData){
       if((d.alamat||'').toUpperCase().includes(U) || (d.kawasan||'').toUpperCase().includes(U)){
-        return {lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi (alamat)'};
+        return {lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi (alamat)',gi:d.gi};
       }
     }
   }
@@ -721,9 +712,21 @@ function selectBW(layer){ clearBW(); activeBW=layer; layer.setStyle(bwStyleActiv
 function clearBW(){ if(activeBW){ activeBW.setStyle(bwStyle()); if(activeBW._path) activeBW._path.classList.remove('bw-train'); activeBW=null; } }
 
 /* ================= KABEL SKTM ================= */
+// ✅ BARU: marker ujung kabel dengan ikon sesuai jenis gardu
+function makeEndpointMarker(p){
+  let icon;
+  if(p.kind==='Gardu Hubung') icon=createGHIcon();
+  else if(p.kind==='Gardu Induk') icon=createGarduIcon();
+  else icon=createDistIcon(p.gi||'');
+  const m=L.marker([p.lat,p.lng],{icon, zIndexOffset:250});
+  m.bindTooltip(esc(p.label),{direction:'top',offset:[0,-12]});
+  return m;
+}
+
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
+  if(sktmFocusLayer) sktmFocusLayer.clearLayers();
   const q = currentSearch.trim();
   let drawn = 0, unresolved = 0;
   const drawnPts = [];
@@ -735,35 +738,38 @@ function renderSKTM(){
       searchRegex = new RegExp('\\b' + escaped + '\\b', 'i');
     } catch(e){ searchRegex = null; }
   }
+  const activeQuery = !!(searchMode === 'sktm' && q && searchRegex);
 
   sktmData.forEach(s => {
     const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
     if(!p1 || !p2){ unresolved++; return; }
 
-    let show = true;
-    if(searchMode === 'sktm' && searchRegex){
+    if(activeQuery){
+      // ✅ FORCE-SHOW: kabel + 2 ujung muncul meski layer SKTM/GD/GH OFF
       const hay = s.code + ' ' + s.a + ' ' + s.b;
-      if(!searchRegex.test(hay)) show = false;
+      if(!searchRegex.test(hay)) return;
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true});
+      line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
+      line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
+      sktmFocusLayer.addLayer(line);
+      sktmFocusLayer.addLayer(makeEndpointMarker(p1));
+      sktmFocusLayer.addLayer(makeEndpointMarker(p2));
+      drawn++;
+      drawnPts.push([p1.lat,p1.lng],[p2.lat,p2.lng]);
+    } else if(showSKTM){
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true});
+      line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
+      line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
+      sktmLayer.addLayer(line);
+      drawn++;
     }
-    if(!show) return;
-
-    const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {
-      color: '#F97316', weight: 2.5, opacity: .92,
-      dashArray: '8 6', className: 'sktm-flow', interactive: true
-    });
-    line.bindTooltip(esc(s.a) + '  ↔  ' + esc(s.b), {sticky:true, direction:'center'});
-    line.bindPopup(sktmPopup(s, p1, p2), {className:'custom-popup', maxWidth:340});
-    sktmLayer.addLayer(line);
-    drawnPts.push([p1.lat, p1.lng], [p2.lat, p2.lng]);
-    drawn++;
   });
 
   sktmUnresolved = unresolved;
-  document.getElementById('countSKTM').textContent = showSKTM ? drawn+'/'+sktmData.length : sktmData.length;
+  document.getElementById('countSKTM').textContent = activeQuery ? drawn : (showSKTM ? drawn+'/'+sktmData.length : sktmData.length);
   updateNotice();
 
-  // ✅ Throttled fly-to (bukan tiap render)
-  if(searchMode === 'sktm' && q && drawnPts.length){
+  if(activeQuery && drawnPts.length){
     const bounds = L.latLngBounds(drawnPts);
     const pad = drawn === 1 ? 120 : 80;
     clearTimeout(_flyT);
@@ -822,7 +828,7 @@ async function loadData(){
 
   notesData.forEach(x=>{ x._gi=matchGI(x); });
   rebuildGIColorMap();
-  buildEndpointIndex();   // ✅ bangun index setelah data siap
+  buildEndpointIndex();
   populateGarduFilter();
   renderMarkers();
   renderSKTM();
@@ -997,7 +1003,6 @@ function renderMarkers(){
     }); });
   updateNotice(unplaced);
 
-  // ✅ Throttled fly-to (bukan tiap render)
   if(searchMode === 'gardu' && q){
     const allPts = [...garduPts, ...distPts, ...ghPts];
     if(allPts.length){
@@ -1077,7 +1082,6 @@ function populateGarduFilter(){
   ghData.forEach(g=>{ if(g.gi) addOpt(g.gi); });
 }
 
-// ✅ DEBOUNCE search (280ms) — render hanya saat user berhenti mengetik
 document.getElementById('searchInput').addEventListener('input',e=>{
   currentSearch=e.target.value;
   clearTimeout(_searchT);
@@ -1092,6 +1096,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   distLayer=L.layerGroup().addTo(map);
   ghLayer=L.layerGroup().addTo(map);
   sktmLayer=L.layerGroup().addTo(map);
+  sktmFocusLayer=L.layerGroup().addTo(map);   // ✅ BARU: selalu aktif, isi hanya saat query SKTM
   bwLayer=L.layerGroup();
   garduLayer=L.layerGroup().addTo(map);
   notesLayer=L.layerGroup().addTo(map);
