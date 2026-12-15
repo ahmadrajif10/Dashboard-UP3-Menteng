@@ -273,7 +273,7 @@
         <input type="text" id="searchInput" placeholder="Ketik kode/nama gardu...">
       </div>
       <p id="searchHint" style="font-size:10px;color:var(--panel-sub);margin-top:6px;line-height:1.4">
-        💡 Mode Gardu: tampilkan gardu yang cocok. Kabel SKTM tetap tampil normal.
+        💡 Mode Gardu: ketik kode/nama gardu → tampilkan gardu yang cocok (eksak). Kabel SKTM tetap tampil normal.
       </p>
     </div>
     <div class="filter-group"><h3><span data-ico="chart" data-size="14"></span>Filter Status Catatan</h3>
@@ -396,6 +396,11 @@ let notesError=false,distError=false,ghError=false,bwError=false,giError=false,s
 let usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
 let searchMode='gardu';
+
+// ✅ PERFORMA: cache & timer
+let _epIndex=null;        // Map: token → endpoint (O(1) lookup)
+let _searchT=null;        // debounce timer search
+let _flyT=null;           // throttle timer fly-to
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
 function setProgress(msg){ const el=document.getElementById('progressText'); if(el) el.textContent=msg; }
@@ -443,6 +448,7 @@ function setSearchMode(mode){
   const hint=document.getElementById('searchHint');
   const input=document.getElementById('searchInput');
   currentSearch=''; input.value='';
+  clearTimeout(_searchT); clearTimeout(_flyT);
   if(mode==='gardu'){
     hint.innerHTML='💡 Mode Gardu: ketik kode/nama gardu → tampilkan gardu yang cocok (eksak). Kabel SKTM tetap tampil normal.';
     input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
@@ -545,45 +551,89 @@ function normSKTM(r){
   return { code, a, b, desc, src };
 }
 
+/* =====================================================================
+   ✅ PERFORMA: INDEX MAP O(1) untuk resolveEndpoint
+   ===================================================================== */
+function buildEndpointIndex(){
+  _epIndex=new Map();
+  const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const put=(key,val)=>{ if(key && !_epIndex.has(key)) _epIndex.set(key,val); };
+
+  // Gardu Distribusi
+  distData.forEach(d=>{
+    const v={lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi'};
+    put(d.name&&d.name.toUpperCase(),v);
+    put(norm(d.name),v);
+  });
+  // Gardu Hubung (kode + nama)
+  ghData.forEach(g=>{
+    const v={lat:g.lat,lng:g.lng,label:g.nama,kind:'Gardu Hubung'};
+    put(g.kode&&g.kode.toUpperCase(),v);
+    put(g.nama&&g.nama.toUpperCase(),v);
+    put(norm(g.kode),v);
+    put(norm(g.nama),v);
+    // Safety-net leading zero: GH0080 <-> GH80
+    if(g.kode && /^GH0+\d/i.test(g.kode)){
+      const stripped = g.kode.toUpperCase().replace(/^GH0+/,'GH');
+      put(stripped,v); put(norm(stripped),v);
+    }
+  });
+  // Gardu Induk
+  garduData.forEach(g=>{
+    const v={lat:g.lat,lng:g.lng,label:g.nama,kind:'Gardu Induk'};
+    put(g.kode&&g.kode.toUpperCase(),v);
+    put(g.nama&&g.nama.toUpperCase(),v);
+    put(norm(g.kode),v);
+    put(norm(g.nama),v);
+    put('GI'+norm(g.nama),v);
+    put(('GI '+g.nama).toUpperCase(),v);
+  });
+  // Penyulang GD
+  distData.forEach(d=>{
+    if(d.penyulang){
+      const v={lat:d.lat,lng:d.lng,label:'Penyulang '+d.penyulang,kind:'Penyulang'};
+      put(d.penyulang.toUpperCase(),v); put(norm(d.penyulang),v);
+    }
+  });
+  // Penyulang GH
+  ghData.forEach(g=>{
+    if(g.penyulang){
+      const v={lat:g.lat,lng:g.lng,label:'Penyulang '+g.penyulang,kind:'Penyulang'};
+      put(g.penyulang.toUpperCase(),v); put(norm(g.penyulang),v);
+    }
+  });
+}
+
+// ✅ resolveEndpoint: O(1) via index, fallback fuzzy alamat
 function resolveEndpoint(token){
   if(!token) return null;
-  const raw  = String(token).trim();
-  const tu   = raw.toUpperCase();
-  const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  const nu   = norm(raw);
+  const raw=String(token).trim();
+  if(!raw) return null;
+  const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 
-  let ghPad = tu, ghStrip = tu;
-  if(/^GH\d/.test(tu)){
-    const num = tu.slice(2);
-    ghPad   = 'GH' + num.padStart(4,'0');
-    ghStrip = tu.replace(/^GH0+/,'GH');
+  if(_epIndex){
+    let hit=_epIndex.get(raw.toUpperCase()) || _epIndex.get(norm(raw));
+    if(hit) return hit;
+    // Safety-net leading zero GH
+    if(/^GH\d/i.test(raw)){
+      const num=raw.slice(2);
+      const pad='GH'+num.padStart(4,'0');
+      const strip='GH'+num.replace(/^0+/,'');
+      hit=_epIndex.get(pad.toUpperCase()) || _epIndex.get(strip.toUpperCase())
+        || _epIndex.get(norm(pad)) || _epIndex.get(norm(strip));
+      if(hit) return hit;
+    }
   }
 
-  let g = distData.find(d => (d.name||'').toUpperCase()===tu || norm(d.name||'')===nu);
-  if(g) return {lat:g.lat, lng:g.lng, label:g.name, kind:'Gardu Distribusi'};
-
-  let h = ghData.find(x=>{
-    const k=(x.kode||'').toUpperCase(), n=(x.nama||'').toUpperCase();
-    return k===tu||n===tu||k===ghPad||n===ghPad||k===ghStrip||n===ghStrip;
-  });
-  if(h) return {lat:h.lat, lng:h.lng, label:h.nama, kind:'Gardu Hubung'};
-
-  let gi = garduData.find(x => (x.kode||'').toUpperCase()===tu || (x.nama||'').toUpperCase()===tu || ('GI '+x.nama).toUpperCase()===tu);
-  if(gi) return {lat:gi.lat, lng:gi.lng, label:gi.nama, kind:'Gardu Induk'};
-
-  let byPeny = distData.find(d=>(d.penyulang||'').toUpperCase()===tu)
-            || ghData.find(x=>(x.penyulang||'').toUpperCase()===tu);
-  if(byPeny) return {lat:byPeny.lat, lng:byPeny.lng, label:'Penyulang '+raw, kind:'Penyulang'};
-
+  // Fuzzy alamat/kawasan (hanya token >=4 char)
   if(raw.length>=4){
-    let fz = distData.find(d =>
-      (d.alamat||'').toUpperCase().includes(tu) ||
-      (d.kawasan||'').toUpperCase().includes(tu) ||
-      (d.name||'').toUpperCase().includes(tu)
-    );
-    if(fz) return {lat:fz.lat, lng:fz.lng, label:fz.name, kind:'Gardu Distribusi (alamat)'};
+    const U=raw.toUpperCase();
+    for(const d of distData){
+      if((d.alamat||'').toUpperCase().includes(U) || (d.kawasan||'').toUpperCase().includes(U)){
+        return {lat:d.lat,lng:d.lng,label:d.name,kind:'Gardu Distribusi (alamat)'};
+      }
+    }
   }
-
   return null;
 }
 
@@ -712,10 +762,12 @@ function renderSKTM(){
   document.getElementById('countSKTM').textContent = showSKTM ? drawn+'/'+sktmData.length : sktmData.length;
   updateNotice();
 
+  // ✅ Throttled fly-to (bukan tiap render)
   if(searchMode === 'sktm' && q && drawnPts.length){
     const bounds = L.latLngBounds(drawnPts);
     const pad = drawn === 1 ? 120 : 80;
-    map.flyToBounds(bounds, {padding:[pad,pad], maxZoom:16, duration:1.0});
+    clearTimeout(_flyT);
+    _flyT = setTimeout(()=>map.flyToBounds(bounds,{padding:[pad,pad],maxZoom:16,duration:0.8}), 120);
   }
 }
 function sktmPopup(s,p1,p2){
@@ -770,6 +822,7 @@ async function loadData(){
 
   notesData.forEach(x=>{ x._gi=matchGI(x); });
   rebuildGIColorMap();
+  buildEndpointIndex();   // ✅ bangun index setelah data siap
   populateGarduFilter();
   renderMarkers();
   renderSKTM();
@@ -944,12 +997,14 @@ function renderMarkers(){
     }); });
   updateNotice(unplaced);
 
+  // ✅ Throttled fly-to (bukan tiap render)
   if(searchMode === 'gardu' && q){
     const allPts = [...garduPts, ...distPts, ...ghPts];
     if(allPts.length){
       const bounds = L.latLngBounds(allPts);
       const pad = allPts.length === 1 ? 120 : 80;
-      map.flyToBounds(bounds, {padding:[pad,pad], maxZoom:16, duration:1.0});
+      clearTimeout(_flyT);
+      _flyT = setTimeout(()=>map.flyToBounds(bounds,{padding:[pad,pad],maxZoom:16,duration:0.8}), 120);
     }
   }
 }
@@ -1007,6 +1062,7 @@ function applyFilters(){
 function resetFilters(){
   currentFilter='all'; currentSearch=''; currentGarduFilter='';
   document.getElementById('searchInput').value=''; document.getElementById('garduFilter').value='';
+  clearTimeout(_searchT); clearTimeout(_flyT);
   setSearchMode('gardu');
   document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
   renderMarkers(); renderSKTM(); fitToData();
@@ -1020,7 +1076,13 @@ function populateGarduFilter(){
   distData.forEach(d=>{ if(d.gi) addOpt(d.gi); });
   ghData.forEach(g=>{ if(g.gi) addOpt(g.gi); });
 }
-document.getElementById('searchInput').addEventListener('input',e=>{ currentSearch=e.target.value; renderMarkers(); renderSKTM(); });
+
+// ✅ DEBOUNCE search (280ms) — render hanya saat user berhenti mengetik
+document.getElementById('searchInput').addEventListener('input',e=>{
+  currentSearch=e.target.value;
+  clearTimeout(_searchT);
+  _searchT=setTimeout(()=>{ renderMarkers(); renderSKTM(); }, 280);
+});
 
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
