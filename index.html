@@ -430,7 +430,7 @@
       const n={
         id:g('id')||('row'+(g('no','nomor')||(i+1))),
         no:g('no','nomor'),
-        kategori:g('kategori'),
+        kategori:normalizeKategori(g('kategori')||'REKON'),
         penyulang:g('penyulang','feeder'),
         gardu:g('garduinduk','gardu','gi')||'UMUM',
         tglGgn:g('tglggn','tanggalgangguan','tanggal','tgl'),
