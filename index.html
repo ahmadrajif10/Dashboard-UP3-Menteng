@@ -60,7 +60,9 @@
     .ne-in:focus{outline:none;border-color:#14a2ba;box-shadow:0 0 0 3px rgba(20,162,186,.2);background:#fff}
     .ne-in[readonly]{background:#f1f5f9;color:#64748b}
     .ne-lb{display:block;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.25rem}
-      /* Pin di diagram: titik tetap tampil, cincin pulse berjalan 2 detik */
+      /* Pin di diagram: tersembunyi, tampil 2 detik (titik tengah + cincin pulse) lalu hilang */
+    .sld-pin{opacity:0;pointer-events:none;transition:opacity .2s ease}
+    .sld-pin.pulsing{opacity:1;pointer-events:auto}
     .sld-pin .ring{transform-box:fill-box;transform-origin:center;opacity:0;pointer-events:none}
     .sld-pin.pulsing .ring-a{animation:pinRing 1s ease-out 2}
     .sld-pin.pulsing .ring-b{animation:pinRing .75s ease-out .5s 2}
@@ -281,12 +283,13 @@
               </div>
               <div id="noteList" class="space-y-2 flex-1 min-h-0 overflow-y-auto"><p class="text-xs text-slate-400 italic">Belum ada catatan.</p></div>
               <div class="shrink-0 pt-2.5 mt-2 border-t border-slate-100">
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                     <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                     <span>Export Catatan</span>
                   </span>
-                  <div class="flex gap-1.5">
+                  <div class="flex gap-1.5 ml-auto">
+                    <button onclick="showAllPins()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#14a2ba] hover:bg-[#0f869b] transition" title="Tampilkan semua pulse marker sekaligus (2 detik)"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 3a9 9 0 019 9M12 21a9 9 0 01-9-9"/></svg>Semua</button>
                     <button onclick="exportNotesCSV()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition" title="Unduh semua catatan sebagai CSV (Excel/Sheets)">CSV</button>
                     <button onclick="exportNotesJSON()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#14a2ba] border border-[#14a2ba]/50 hover:bg-[#14a2ba]/10 transition" title="Unduh semua catatan sebagai JSON (backup)">JSON</button>
                   </div>
@@ -796,7 +799,7 @@
           return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
         })();
         // Jika sudah ada pin di titik ini, jangan tambah pulse sementara (cegah pulse ganda)
-        const hasPin = [...document.querySelectorAll('#sldContent .sld-pin')].some(p => {
+        const hasPin = [...document.querySelectorAll('#sldContent .sld-pin.pulsing')].some(p => {
           const r = p.getBoundingClientRect();
           if(!(r.width || r.height)) return false;
           const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -1165,7 +1168,6 @@
           vp.appendChild(g);
         });
       });
-      pulsePins();   // semua pin berkedip 2 detik setiap kali digambar ulang
       if(miss.length) console.log('[SLD] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
     }
 
@@ -1179,8 +1181,27 @@
       pins.forEach(p=>{
         p.classList.add('pulsing');
         clearTimeout(p._pt);
-        p._pt=setTimeout(()=>p.classList.remove('pulsing'), PIN_PULSE_MS+50);
+        p._pt=setTimeout(()=>p.classList.remove('pulsing'), PIN_PULSE_MS);
       });
+    }
+
+    // Tampilkan semua pulse marker sekaligus (2 detik) - sesuai filter status yang aktif
+    function showAllPins(){
+      const svg=getSvg();
+      if(!svg||!panZoom){ toast('Diagram belum dimuat'); return; }
+      const n=svg.querySelectorAll('.sld-pin').length;
+      if(!n){ toast('Tidak ada pulse marker untuk ditampilkan'); return; }
+      pulsePins();
+      toast(n+' pulse marker ditampilkan');
+    }
+    // Tampilkan pin berdasarkan kode gardu (dipakai setelah simpan catatan)
+    function pulsePinsByTok(toks){
+      const svg=getSvg(); if(!svg||!toks||!toks.length) return;
+      const set=new Set(toks.map(norm));
+      const pins=[...svg.querySelectorAll('.sld-pin')].filter(p=>set.has(norm(p.getAttribute('data-kode'))));
+      pins.forEach(p=>p.classList.remove('pulsing'));
+      pins.forEach(p=>{ p.getBoundingClientRect(); });
+      pins.forEach(p=>{ p.classList.add('pulsing'); clearTimeout(p._pt); p._pt=setTimeout(()=>p.classList.remove('pulsing'), PIN_PULSE_MS); });
     }
 
     function notesWithSameKode(kode){
@@ -1298,6 +1319,7 @@
         if(el) el.className = (k===s) ? chipOn : chipOff;
       });
       drawMarkers();
+      pulsePins();
       renderNoteList();
       const label={all:'semua status',open:'Gangguan / Baru',progress:'Dalam Pengerjaan',done:'Selesai / Normal'}[s]||s;
       toast('Filter catatan: '+label);
@@ -1487,7 +1509,7 @@
       toast('Menyimpan ke spreadsheet…');
       p.then(ok=>{
         toast(ok?'Tersimpan di spreadsheet':'Gagal sinkron, tersimpan lokal');
-        if(ok) pullNotesFromCloud();
+        if(ok) pullNotesFromCloud().then(()=>pulsePinsByTok(ends));
         if(ends[0]) showKodeNav(ends[0], editingNoteId || null);
       });
       closeNoteEdit();
