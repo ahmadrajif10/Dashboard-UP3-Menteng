@@ -468,7 +468,21 @@
       user:'<path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>'
     };
     function svgI(n){ return '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">'+(ICON_PATHS[n]||'')+'</svg>'; }
-    function dmyToIso(v){ const m=String(v||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
+    function normalizeKategori(s){
+      s=String(s||'').toUpperCase().replace(/\s+/g,' ').trim();
+      if(/NON\s*REKON/.test(s)) return 'NON REKON';
+      if(/REKON/.test(s)) return 'REKON';
+      return s||'REKON';
+    }
+    function nextNoForKategori(kat){
+      const k=normalizeKategori(kat);
+      const mx=getAllNotes().reduce((m,a)=>{
+        if(normalizeKategori(a.kategori)!==k) return m;
+        const n=Number(a.no); return isFinite(n)?Math.max(m,n):m;
+      },0);
+      return mx+1;
+    }
+        function dmyToIso(v){ const m=String(v||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
     function isoToDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+'-'+m[2]+'-'+m[1]:''; }
 
     async function apiNotes(body){
@@ -1552,9 +1566,8 @@
       const f=id?findNote(id):null; const n=f?f.n:null;
       document.getElementById('noteEditTitle').textContent=id?'Update Catatan':'Catatan Baru';
       document.getElementById('noteEditGardu').textContent=(n&&n.segmen?n.segmen:'Diagram Umum')+(id?' • update catatan':' • catatan baru');
-      const maxNo=getAllNotes().reduce((m,a)=>Math.max(m,Number(a.no)||0),0);
       const set=(i,v)=>{ document.getElementById(i).value=v==null?'':v; };
-      set('ne_no', n?(n.no||''):(maxNo+1));
+      set('ne_no', n?(n.no||''):nextNoForKategori((n&&n.kategori)||'REKON'));
       set('ne_penyulang', n?n.penyulang:'');
       set('ne_gi', n?(n.gardu==='UMUM'?'':n.gardu):'');
       set('ne_tgl', n?dmyToIso(n.tglGgn):'');
@@ -1570,7 +1583,7 @@
       set('ne_status', n?(n.statusKode||1):1);
       const kat=document.getElementById('ne_kategori');
       kat.value=(n&&n.kategori)?n.kategori:'REKON'; kat.disabled=!!id;      // kategori tidak bisa dipindah saat update
-      const calcNo=()=>{ if(id) return; const mx=getAllNotes().filter(a=>(a.kategori||'REKON')===kat.value).reduce((m,a)=>Math.max(m,Number(a.no)||0),0); document.getElementById('ne_no').value=mx+1; };
+      const calcNo=()=>{ if(id) return; document.getElementById('ne_no').value=nextNoForKategori(kat.value); };
       kat.onchange=calcNo; calcNo();
       const gis=new Set(); try{ uniq('GARDU INDUK').forEach(v=>gis.add(v)); }catch(e){}
       getAllNotes().forEach(a=>{ if(a.gardu&&a.gardu!=='UMUM') gis.add(a.gardu); });
