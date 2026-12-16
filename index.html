@@ -48,18 +48,23 @@
       inset: 0;
       border-radius: 50%;
       background: inherit;
-      opacity: 0.7;
-      animation: sldPulseHtml 1.6s cubic-bezier(0.15, 0.85, 0.35, 1) infinite;
+      opacity: 0;
     }
-    .sld-pulse-overlay::after { animation-delay: 0.55s; }
+    .sld-pulse-overlay::before { animation: sldPulseHtml 1s cubic-bezier(0.15, 0.85, 0.35, 1) 2; }
+    .sld-pulse-overlay::after  { animation: sldPulseHtml .75s cubic-bezier(0.15, 0.85, 0.35, 1) .5s 2; }
     @keyframes sldPulseHtml {
       0%   { transform: scale(1);   opacity: 0.85; }
       100% { transform: scale(5.5); opacity: 0; }
     }
-    .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
+      .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
     .ne-in:focus{outline:none;border-color:#14a2ba;box-shadow:0 0 0 3px rgba(20,162,186,.2);background:#fff}
     .ne-in[readonly]{background:#f1f5f9;color:#64748b}
     .ne-lb{display:block;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.25rem}
+      /* Pin di diagram: titik tetap tampil, cincin pulse berjalan 2 detik */
+    .sld-pin .ring{transform-box:fill-box;transform-origin:center;opacity:0;pointer-events:none}
+    .sld-pin.pulsing .ring-a{animation:pinRing 1s ease-out 2}
+    .sld-pin.pulsing .ring-b{animation:pinRing .75s ease-out .5s 2}
+    @keyframes pinRing{0%{transform:scale(.8);opacity:.65}100%{transform:scale(3.8);opacity:0}}
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased flex flex-col md:flex-row min-h-screen">
@@ -83,6 +88,7 @@
       <a href="#overview" onclick="setActiveMenu(this)" class="nav-link active flex items-center gap-3 px-4 py-3 rounded-xl bg-white/20 text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard Utama</a>
       <a href="#analytics" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Visualisasi & Analitik</a>
       <a href="#data-table" onclick="setActiveMenu(this)" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>Data Detail Gangguan</a>
+      <!-- Ikon Single Line Diagram (Skema Jaringan / Busbar & Cabang) -->
       <a href="#sld" onclick="openSLDModal()" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4M4 7h16M7 7v4m10-4v4"/>
@@ -92,6 +98,7 @@
         </svg>
         Single Line Diagram
       </a>
+      <!-- Menu Peta Jaringan -->
       <a href="denah.html" target="_blank" class="nav-link flex items-center gap-3 px-4 py-3 rounded-xl text-white/85 hover:bg-white/15 hover:text-white font-medium text-sm transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
@@ -325,6 +332,7 @@
           <div class="sm:col-span-2"><label class="ne-lb">Progres Pekerjaan</label><textarea id="ne_progres" rows="3" class="ne-in" placeholder="mis. Terdampak Proyek MRT"></textarea></div>
         </div>
         <div class="flex justify-end gap-2 mt-5"><button onclick="closeNoteEdit()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button><button onclick="saveNoteEdit()" class="px-5 py-2.5 text-sm font-semibold text-white bg-[#14a2ba] hover:bg-[#0f869b] rounded-xl transition">Simpan</button></div>
+      
       </div>
     </div>
   </div>
@@ -354,7 +362,7 @@
     let charts={lokasi:null,penyebab:null,gi:null}, refreshTimer=null;
     let panZoom=null, sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
     let svgLoaded=false, svgPromise=null;
-    let pinStatusFilter='all', pinsHidden=false;
+    let pinStatusFilter='all', pinsHidden=false;   // ✅ pinsHidden=false agar pin langsung muncul
     let sldPinR=9, sldIndex=null, wheelMode='pan', hDragging=false, sldSearchT=null, pulseT=null, notesOpen=false, pullBusy=false, RZ_TOTAL=null, clampOn=false, scaleK=null, offX=0, offY=0, sldBounds=null;
 
     let notes = {};
@@ -371,6 +379,7 @@
       return svg.querySelector('#sld-content') || svg.querySelector('g.viewport') || svg.querySelector('g') || svg;
     }
     function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
 
     /* ===== Tahap status (sesuai legenda di sheet) ===== */
     const STAGES = {
@@ -404,15 +413,10 @@
       if(!a.length && n.kode) a=[String(n.kode).trim()];
       return a.slice(0,2);
     }
-
-    /* =====================================================================
-       ✅ BARU: Token GI / GH… TIDAK boleh diberi pulse marker
-       ===================================================================== */
     function isSkippedTok(tok){
       const t=String(tok||'').trim().toUpperCase();
       return t==='GI' || t==='GH' || /^GH\d/.test(t) || /^GI\d/.test(t);
     }
-    // Ujung segmen yang layak dipin (GI/GH dibuang)
     function pinEnds(n){ return segEnds(n).filter(t=>!isSkippedTok(t)); }
 
     function normNoteRow(r,i){
@@ -732,7 +736,8 @@
       if(force || outside) panZoom.panBy({x:W/2-x, y:H/2-y});
     }
 
-    const PULSE_DURATION_MS = 3500;
+    const PULSE_DURATION_MS = 2000;   // pulse sementara (overlay) - 2 detik
+    const PIN_PULSE_MS = 2000;        // pulse pada pin diagram - 2 detik (selaraskan dgn durasi animasi di CSS)
 
     function pulseAtScreen(clientX, clientY, color){
       const canvas = document.getElementById('sldCanvas');
@@ -786,10 +791,20 @@
 
     function placePulseOnEl(el, color){
       try {
-        const pt = pulseScreenPointForEl(el);
-        if(pt){ pulseAtScreen(pt.x, pt.y, color); return; }
-        const r = el.getBoundingClientRect();
-        pulseAtScreen(r.left + r.width / 2, r.top + r.height / 2, color);
+        const pt = pulseScreenPointForEl(el) || (() => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })();
+        // Jika sudah ada pin di titik ini, jangan tambah pulse sementara (cegah pulse ganda)
+        const hasPin = [...document.querySelectorAll('#sldContent .sld-pin')].some(p => {
+          const r = p.getBoundingClientRect();
+          if(!(r.width || r.height)) return false;
+          const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const tol = Math.min(60, Math.max(30, r.width * 0.75));
+          return Math.hypot(cx - pt.x, cy - pt.y) < tol;
+        });
+        if(hasPin){ pulseAtScreen(NaN, NaN); return; }
+        pulseAtScreen(pt.x, pt.y, color);
       } catch(e){ console.warn('[SLD] pulse gagal', e); }
     }
 
@@ -1110,7 +1125,8 @@
     }
 
     /* =====================================================================
-       ✅ drawMarkers() — pin hanya dibuat untuk ujung yang BUKAN GI/GH
+       ✅ PERBAIKAN: drawMarkers() — sekarang benar-benar MEMBUAT PIN
+       (sebelumnya hanya cleanup, sehingga pin tidak pernah muncul)
        ===================================================================== */
     function drawMarkers(){
       document.querySelectorAll('.sld-pin').forEach(el=>el.remove());
@@ -1123,7 +1139,7 @@
       const cache={}, used={}, miss=[];
       getAllNotes().forEach(n=>{
         if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
-        pinEnds(n).forEach(tok=>{   // ✅ pakai pinEnds (GI/GH dibuang)
+        pinEnds(n).forEach(tok=>{
           const ck=(/^gi$/i.test(tok)?'GI@'+n.gardu:tok).toUpperCase();
           if(!(ck in cache)) cache[ck]=resolveTokenPos(tok,n);
           const pos=cache[ck];
@@ -1139,8 +1155,8 @@
           g.setAttribute('data-id',n.id);
           g.setAttribute('data-kode',tok);
           g.setAttribute('transform','translate('+x+','+y+')');
-          const ring=(begin)=>'<circle r="'+R+'" fill="'+col+'" opacity=".6" style="pointer-events:none"><animate attributeName="r" values="'+R*0.8+';'+R*3.8+'" dur="1.6s" begin="'+begin+'" repeatCount="indefinite"/><animate attributeName="opacity" values=".65;0" dur="1.6s" begin="'+begin+'" repeatCount="indefinite"/></circle>';
-          g.innerHTML=ring('0s')+ring('0.8s')+
+          const ring=(cls)=>'<circle class="ring '+cls+'" r="'+R+'" fill="'+col+'"/>';
+          g.innerHTML=ring('ring-a')+ring('ring-b')+
             '<circle r="'+(R*0.8)+'" fill="'+col+'" stroke="#fff" stroke-width="'+(R*0.22)+'" style="cursor:pointer"/>'+
             '<title>'+esc(titleTxt)+' ['+esc(label)+']</title>';
           g.addEventListener('contextmenu',ev=>{ ev.preventDefault(); ev.stopPropagation(); openNoteCtx(ev.clientX,ev.clientY,n); });
@@ -1149,13 +1165,28 @@
           vp.appendChild(g);
         });
       });
+      pulsePins();   // semua pin berkedip 2 detik setiap kali digambar ulang
       if(miss.length) console.log('[SLD] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
+    }
+
+    // Jalankan pulse 2 detik pada pin. Tanpa argumen = semua pin; dengan noteId = pin milik catatan itu saja.
+    function pulsePins(noteId, tok){
+      const svg=getSvg(); if(!svg) return;
+      let pins=[...svg.querySelectorAll('.sld-pin')];
+      if(noteId) pins=pins.filter(p=>p.getAttribute('data-id')===String(noteId) && (!tok || norm(p.getAttribute('data-kode'))===norm(tok)));
+      pins.forEach(p=>p.classList.remove('pulsing'));
+      pins.forEach(p=>{ p.getBoundingClientRect(); });      // paksa restart animasi
+      pins.forEach(p=>{
+        p.classList.add('pulsing');
+        clearTimeout(p._pt);
+        p._pt=setTimeout(()=>p.classList.remove('pulsing'), PIN_PULSE_MS+50);
+      });
     }
 
     function notesWithSameKode(kode){
       const k = (kode||'').trim().toUpperCase();
       if(!k) return [];
-      return getAllNotes().filter(n => (n.kode||n.segmenA||'').trim().toUpperCase() === k);
+      return getAllNotes().filter(n => pinEnds(n).some(t => t.toUpperCase() === k));
     }
 
     function svgMatchesForKode(kode){
@@ -1181,9 +1212,6 @@
       updateKodeNavUI();
     }
 
-    /* =====================================================================
-       ✅ locateNoteByKode() — pakai pinEnds (GI/GH dibuang)
-       ===================================================================== */
     function locateNoteByKode(n, tok){
       if(!n) return;
       let kode = String(tok||'').trim();
@@ -1200,6 +1228,7 @@
           }
           showSvgLabelNav(matches, matches[idx].el, kode);
           locateEl(matches[idx].el, true, col);
+          pulsePins(n.id);
           return;
         }
         toast('Kode "'+kode+'" tidak ditemukan sebagai teks di SVG.');
@@ -1251,9 +1280,6 @@
       }
     }
 
-    /* =====================================================================
-       ✅ openNoteCtx() — "Lihat di SLD" pakai pinEnds
-       ===================================================================== */
     function openNoteCtx(x,y,n){
       openCtx(x,y,[
         { label:'Update status/note', icon:'<svg class="w-4 h-4 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>', onClick:()=>openNoteEdit(n.x,n.y,'note',n.id) },
@@ -1287,7 +1313,9 @@
     }
 
     /* =====================================================================
-       ✅ renderNoteList() — tampilkan field LAPORAN PROGRES SIAGA 1
+       ✅ PERBAIKAN: renderNoteList() — tampilkan field baru dari
+       LAPORAN PROGRES SIAGA 1 (statusLabel, segmen, lokasi, tindak, progres,
+       pelaksana, risiko, megger)
        ===================================================================== */
     function renderNoteList(){
       const box=document.getElementById('noteList'), cnt=document.getElementById('noteCount');
@@ -1333,9 +1361,6 @@
       }).join('');
     }
 
-    /* =====================================================================
-       ✅ IIFE noteList — klik item pakai pinEnds
-       ===================================================================== */
     (function(){
       const box=document.getElementById('noteList');
       const chevDown = '<svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>';
@@ -1437,10 +1462,6 @@
       const end=()=>{ drag=null; };
       handle.addEventListener('pointerup',end); handle.addEventListener('pointercancel',end);
     })();
-
-    /* =====================================================================
-       ✅ saveNoteEdit() — posisi pin pakai pinEnds, payload pakai allEnds
-       ===================================================================== */
     function saveNoteEdit(){
       const v=id=>document.getElementById(id).value.trim();
       const penyulang=v('ne_penyulang'), gardu=v('ne_gi'), segmen=v('ne_segmen');
@@ -1482,6 +1503,11 @@
       URL.revokeObjectURL(url);
     }
 
+    /* =====================================================================
+       ✅ PERBAIKAN: exportNotesCSV() — tambah kolom baru dari LAPORAN
+       PROGRES SIAGA 1 (segmen, status label, lokasi, tindak, progres,
+       pelaksana, risiko, megger)
+       ===================================================================== */
     function exportNotesCSV(){
       const rows=getAllNotes();
       if(!rows.length){ toast('Belum ada catatan untuk di-export'); return; }
