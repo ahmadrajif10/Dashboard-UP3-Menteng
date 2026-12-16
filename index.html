@@ -1139,13 +1139,15 @@
       if(svg) svg.querySelectorAll('.sld-pulse,.sld-pin').forEach(el=>el.remove());
       if(pinsHidden || !svg || !panZoom) return;
       const vp=getVP(svg), R=sldPinR, NS='http://www.w3.org/2000/svg';
-      const cache={}, used={}, miss=[];
+      const used={}, miss=[], warned=new Set(); candCache={}; pinResolved={};
       getAllNotes().forEach(n=>{
         if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
+        const rp=resolveNotePins(n);
         pinEnds(n).forEach(tok=>{
-          const ck=(/^gi$/i.test(tok)?'GI@'+n.gardu:tok).toUpperCase();
-          if(!(ck in cache)) cache[ck]=resolveTokenPos(tok,n);
-          const pos=cache[ck];
+          const pos=rp.choice[tok];
+          const nc=(rp.cands[rp.ends.indexOf(tok)]||[]).length;
+          if(pos) pinResolved[n.id+'|'+norm(tok)]=pos;
+          if(nc>1 && !warned.has(tok)){ warned.add(tok); console.warn('[SLD] kode ganda di SVG: '+tok+' ('+nc+' lokasi). Dipilih yang terdekat dengan ujung lain segmen '+n.segmen+'. Cek: debugNote("'+n.segmen+'")'); }
           if(!pos){ miss.push(tok); return; }
           const key=Math.round(pos.x)+','+Math.round(pos.y);
           const c=(used[key]=(used[key]||0)+1);
@@ -1169,6 +1171,117 @@
         });
       });
       if(miss.length) console.log('[SLD] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
+    }
+
+    /* =====================================================================
+       PEMILIHAN LOKASI KODE DI SVG (menangani kode yang muncul >1 kali)
+       ===================================================================== */
+    let candCache={}, pinResolved={};
+
+    // Semua lokasi kandidat sebuah kode di SVG (sudah dipangkas: skor tertinggi, utamakan teks, tanpa duplikat posisi)
+    function candidatesForTok(tok, n){
+      const svg=getSvg(); if(!svg) return [];
+      const t=String(tok||'').trim(); if(!t) return [];
+      const ck=t.toUpperCase()+(/^gi$/i.test(t)?'@'+(n&&n.gardu||''):'');
+      if(candCache[ck]) return candCache[ck];
+      if(!sldIndex) sldIndex=buildSldIndex(svg);
+      let list=[];
+      if(/^gi$/i.test(t)){
+        const nm=String(n&&n.gardu||'').replace(/^GI\s*/i,'').trim();
+        if(nm && !/^umum$/i.test(nm)) findLabelElements(svg,nm).forEach(f=>list.push({el:f.el,label:f.label,type:f.type,score:f.score||50}));
+      } else {
+        sldIndex.forEach(it=>{ const sc=scoreKodeMatch(it.label,t); if(sc>0) list.push({el:it.el,label:it.label,type:it.type,score:sc}); });
+      }
+      if(list.length){
+        if(list.some(c=>c.score>=100)) list=list.filter(c=>c.score>=100);
+        else if(list.some(c=>c.score>=80)) list=list.filter(c=>c.score>=80);
+        if(list.some(c=>c.type==='text')) list=list.filter(c=>c.type==='text');
+      }
+      const tol=Math.max((sldPinR||9)*1.5,6), out=[];
+      list.forEach(c=>{
+        const pp=posOfEl(c.el); if(!pp) return;
+        if(out.some(o=>Math.hypot(o.x-pp.x,o.y-pp.y)<tol)) return;
+        out.push({x:pp.x,y:pp.y,el:c.el,label:c.label,type:c.type,score:c.score});
+      });
+      candCache[ck]=out;
+      return out;
+    }
+
+    // Pilih lokasi tiap ujung segmen. Jika ada kode ganda, pilih pasangan yang paling berdekatan (ujung kabel digambar berdekatan).
+    function resolveNotePins(n){
+      const ends=segEnds(n);
+      const cands=ends.map(t=>candidatesForTok(t,n));
+      let pick=ends.map((t,i)=>cands[i][0]||null);
+      if(ends.length===2 && cands[0].length && cands[1].length && (cands[0].length>1 || cands[1].length>1)){
+        let best=Infinity;
+        cands[0].forEach(a=>cands[1].forEach(b=>{
+          const d=Math.hypot(a.x-b.x,a.y-b.y);
+          if(d<best){ best=d; pick=[a,b]; }
+        }));
+      }
+      const choice={}; ends.forEach((t,i)=>{ choice[t]=pick[i]; });
+      return {ends,cands,choice};
+    }
+
+    /* ===== ALAT DIAGNOSIS (jalankan di Console Chrome: F12 > Console) =====
+       debugKode('KN62')   -> daftar semua lokasi "KN62" di SVG + tanda lingkaran magenta selama 10 detik
+       debugNote('KN62-MG58') / debugNote(3) / debugNote()  -> kandidat & lokasi yang DIPILIH untuk catatan */
+    function clearDebug(){ document.querySelectorAll('.sld-debug').forEach(e=>e.remove()); }
+    function debugMark(items){
+      const svg=getSvg(); if(!svg) return;
+      clearDebug();
+      const vp=getVP(svg), NS='http://www.w3.org/2000/svg', R=sldPinR||9;
+      items.forEach((it,i)=>{
+        const c=document.createElementNS(NS,'circle');
+        c.setAttribute('class','sld-debug'); c.setAttribute('cx',it.x); c.setAttribute('cy',it.y); c.setAttribute('r',R*1.6);
+        c.setAttribute('fill','rgba(217,70,239,.15)'); c.setAttribute('stroke',it.chosen?'#16a34a':'#d946ef'); c.setAttribute('stroke-width',R*0.3);
+        c.setAttribute('pointer-events','none');
+        const tt=document.createElementNS(NS,'title'); tt.textContent='#'+(i+1)+' '+it.label+(it.chosen?' (DIPILIH)':''); c.appendChild(tt);
+        vp.appendChild(c);
+      });
+      setTimeout(clearDebug,10000);
+    }
+    function debugKode(kode){
+      const svg=getSvg();
+      if(!svg){ console.warn('[debugKode] SVG belum dimuat. Buka Single Line Diagram dulu.'); return; }
+      if(!sldIndex) sldIndex=buildSldIndex(svg);
+      const rows=[];
+      sldIndex.forEach(it=>{
+        const sc=scoreKodeMatch(it.label,kode); if(sc<=0) return;
+        const pp=posOfEl(it.el);
+        rows.push({skor:sc,tipe:it.type,label:it.label,tag:it.el.tagName,id:it.el.id||'',x:pp?Math.round(pp.x):null,y:pp?Math.round(pp.y):null});
+      });
+      console.group('[debugKode] "'+kode+'" : '+rows.length+' kecocokan di SVG');
+      console.table(rows);
+      const cands=candidatesForTok(kode,{gardu:''});
+      console.log('Setelah dipangkas (kandidat lokasi):',cands.length);
+      console.table(cands.map((c,i)=>({no:i+1,label:c.label,tipe:c.type,skor:c.score,x:Math.round(c.x),y:Math.round(c.y)})));
+      console.groupEnd();
+      debugMark(cands.map(c=>({x:c.x,y:c.y,label:c.label})));
+      return rows;
+    }
+    function debugNote(q){
+      let list=getAllNotes();
+      if(q!==undefined) list=list.filter(n=>String(n.no)===String(q)||String(n.id)===String(q)||String(n.segmen).toUpperCase()===String(q).toUpperCase());
+      if(!list.length){ console.warn('[debugNote] catatan tidak ditemukan'); return; }
+      candCache={};
+      const marks=[], summary=[];
+      list.forEach(n=>{
+        const rp=resolveNotePins(n);
+        rp.ends.forEach((t,i)=>{
+          const ch=rp.choice[t], c=rp.cands[i];
+          summary.push({no:n.no,segmen:n.segmen,ujung:t,dipin:!isSkippedTok(t),kandidat:c.length,dipilih:ch?ch.label+' ('+Math.round(ch.x)+','+Math.round(ch.y)+')':'TIDAK DITEMUKAN'});
+          if(q!==undefined){
+            console.group('[debugNote] '+n.segmen+' / ujung '+t);
+            console.table(c.map((x,k)=>({no:k+1,label:x.label,tipe:x.type,skor:x.score,x:Math.round(x.x),y:Math.round(x.y),dipilih:x===ch})));
+            console.groupEnd();
+            c.forEach(x=>marks.push({x:x.x,y:x.y,label:t+' : '+x.label,chosen:x===ch}));
+          }
+        });
+      });
+      console.table(summary);
+      if(marks.length) debugMark(marks);
+      return summary;
     }
 
     // Jalankan pulse 2 detik pada pin. Tanpa argumen = semua pin; dengan noteId = pin milik catatan itu saja.
@@ -1241,10 +1354,15 @@
       if(!panZoom || !getSvg()){ toast('Diagram belum siap'); return; }
       try {
         const matches = svgMatchesForKode(kode);
+        const sel0 = pinResolved[n.id+'|'+norm(kode)];
+        if(!matches.length && sel0 && sel0.el) matches.push({ el: sel0.el, label: kode });
         if(matches.length){
           const col = STATUS_COLOR[n.status] || '#ef4444';
           let idx = 0;
-          if(norm(kodeNavCode) === norm(kode) && kodeNavList.length === matches.length){
+          if(sel0 && sel0.el){
+            idx = matches.findIndex(m => m.el === sel0.el);
+            if(idx < 0){ matches.unshift({ el: sel0.el, label: kode }); idx = 0; }
+          } else if(norm(kodeNavCode) === norm(kode) && kodeNavList.length === matches.length){
             idx = Math.min(kodeNavIdx, matches.length - 1);
           }
           showSvgLabelNav(matches, matches[idx].el, kode);
