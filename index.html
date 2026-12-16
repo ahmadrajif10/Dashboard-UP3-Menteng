@@ -489,10 +489,15 @@
         const rows = await r.json();
         if(!Array.isArray(rows)) throw new Error(rows && rows.error ? rows.error : 'format respons salah');
         const grouped = {};
+        const seenIds=new Set(), dupIds=[];
         rows.forEach((r,i)=>{
           const n=normNoteRow(r,i); if(!n) return;
+          // id harus unik: id ganda membuat klik catatan membuka/pulse catatan lain
+          if(seenIds.has(n.id)){ dupIds.push(n.id+' ('+n.segmen+')'); n.id=n.id+'~'+(i+1); }
+          seenIds.add(n.id);
           const k=n.gardu||'UMUM'; (grouped[k]=grouped[k]||[]).push(n);
         });
+        if(dupIds.length) console.warn('[Notes] ID ganda dari spreadsheet (kolom NO tidak unik):', dupIds.join(', '), '- perbarui Kode.gs agar id = row_<nomor baris>');
         notes = grouped;
         saveNotesLocal();
         if(st) st.textContent=''+rows.length+' catatan dimuat • '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
