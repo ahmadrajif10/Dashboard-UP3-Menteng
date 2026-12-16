@@ -319,6 +319,7 @@
       <div class="px-6 pb-6 pt-2">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><label class="ne-lb">No</label><input id="ne_no" class="ne-in" readonly></div>
+          <div><label class="ne-lb">Kategori</label><select id="ne_kategori" class="ne-in"><option value="REKON">REKON GANGGUAN</option><option value="NON REKON">NON REKON</option></select></div>
           <div><label class="ne-lb">Penyulang <span class="text-rose-500">*</span></label><input id="ne_penyulang" class="ne-in" placeholder="mis. SUPLAYER"></div>
           <div><label class="ne-lb">Gardu Induk <span class="text-rose-500">*</span></label><input id="ne_gi" list="dlGI" class="ne-in" placeholder="mis. KEBON SIRIH"><datalist id="dlGI"></datalist></div>
           <div><label class="ne-lb">Tgl GGN</label><input id="ne_tgl" type="date" class="ne-in"></div>
@@ -326,7 +327,7 @@
           <div><label class="ne-lb">Segmen <span class="text-rose-500">*</span></label><input id="ne_segmen" class="ne-in" placeholder="mis. KS72-GH41"><p class="text-[10px] text-slate-400 mt-1 leading-snug">Format A-B. Pin berkedip muncul di ujung yang bukan GI/GH pada diagram.</p></div>
           <div><label class="ne-lb">Estimasi Selesai</label><input id="ne_est" type="date" class="ne-in"></div>
           <div><label class="ne-lb">Tindak Lanjut</label><input id="ne_tindak" list="dlTindak" class="ne-in" placeholder="mis. Proses Izin"><datalist id="dlTindak"><option value="Proses Izin"><option value="Proses Gali"><option value="Proses Jointing"><option value="Rencana Relokasi TG5"><option value="Rencana Komisioning TG2"></datalist></div>
-          <div class="sm:col-span-2"><label class="ne-lb">Lokasi Gangguan</label><input id="ne_lokasi" class="ne-in" placeholder="mis. Jl. HR. Rasuna Said (Halte Kuningan 1)"></div>
+          <div><label class="ne-lb">Lokasi Gangguan</label><input id="ne_lokasi" class="ne-in" placeholder="mis. Jl. HR. Rasuna Said (Halte Kuningan 1)"></div>
           <div><label class="ne-lb">Pelaksana</label><input id="ne_pelaksana" class="ne-in" placeholder="mis. PT Maisyara SA"></div>
           <div><label class="ne-lb">Risiko</label><select id="ne_risiko" class="ne-in"><option value="">- pilih -</option><option>Risiko Rendah</option><option>Risiko Menengah</option><option>Risiko Tinggi</option></select></div>
           <div><label class="ne-lb">Hasil Megger</label><input id="ne_megger" class="ne-in" placeholder="mis. 0-500-500"></div>
@@ -429,6 +430,7 @@
       const n={
         id:g('id')||('row'+(g('no','nomor')||(i+1))),
         no:g('no','nomor'),
+        kategori:g('kategori'),
         penyulang:g('penyulang','feeder'),
         gardu:g('garduinduk','gardu','gi')||'UMUM',
         tglGgn:g('tglggn','tanggalgangguan','tanggal','tgl'),
@@ -446,6 +448,7 @@
         text:g('catatan','text','penyebab'),
         x:Number(o.x)||0, y:Number(o.y)||0, ts:Number(o.ts)||0, type:'note'
       };
+      if(/^segmen$/i.test(n.segmen) && /^penyulang$/i.test(n.penyulang)) return null;   // baris judul tabel ikut terbaca
       if(!n.segmen&&!n.kode&&!n.penyulang&&!n.lokasiGangguan&&!n.text) return null;
       const stg=stageOf(g('statuskode','status','statuslabel'));
       n.statusKode=stg; n.status=STAGES[stg].group; n.statusLabel=STAGES[stg].label;
@@ -1468,7 +1471,7 @@
       let list=getAllNotes(); const total=list.length;
       cnt.textContent=total;
       if(pinStatusFilter!=='all') list=list.filter(n=>(n.status||'open')===pinStatusFilter);
-      if(q) list=list.filter(n=>[n.no,n.penyulang,n.gardu,n.jenisGgn,n.segmen,n.kode,n.tglGgn,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,n.text,n.status,n.statusLabel,STATUS_LABEL[n.status]].join(' ').toLowerCase().includes(q));
+      if(q) list=list.filter(n=>[n.no,n.kategori,n.penyulang,n.gardu,n.jenisGgn,n.segmen,n.kode,n.tglGgn,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,n.text,n.status,n.statusLabel,STATUS_LABEL[n.status]].join(' ').toLowerCase().includes(q));
       if(!list.length){
         box.innerHTML='<p class="text-xs text-slate-400 italic">'+(total?'Tidak ada catatan yang cocok.':'Belum ada catatan di spreadsheet.')+'</p>';
         return;
@@ -1478,10 +1481,10 @@
         const lbl=n.statusLabel || STATUS_LABEL[n.status] || n.status;
         const when=n.ts?new Date(n.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
         const seg=(n.segmen||n.kode||'').trim();
-        const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:''].filter(Boolean).map(esc).join(' · ');
+        const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:'',n.kategori==='NON REKON'?'Non Rekon':''].filter(Boolean).map(esc).join(' · ');
         const summary = (seg?'<span class="font-bold text-slate-900">'+esc(seg)+'</span>':'<span class="text-slate-500">'+esc(n.text||'Tanpa segmen')+'</span>')
           + (sub?'<span class="block text-[11px] text-slate-500 font-normal">'+sub+'</span>':'');
-        const rows=[['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
+        const rows=[['clip','Kategori',n.kategori],['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
         const detailHtml = rows.length
           ? rows.map(r=>'<div class="flex items-start gap-1.5 pt-1"><span class="text-[#14a2ba] mt-0.5">'+svgI(r[0])+'</span><span><b>'+r[1]+':</b> '+esc(r[2])+'</span></div>').join('')
           : '<p class="pt-2 text-slate-500">Belum ada detail.</p>';
@@ -1565,6 +1568,10 @@
       set('ne_megger', n?n.hasilMegger:'');
       set('ne_progres', n?(n.progresPekerjaan||n.text||''):'');
       set('ne_status', n?(n.statusKode||1):1);
+      const kat=document.getElementById('ne_kategori');
+      kat.value=(n&&n.kategori)?n.kategori:'REKON'; kat.disabled=!!id;      // kategori tidak bisa dipindah saat update
+      const calcNo=()=>{ if(id) return; const mx=getAllNotes().filter(a=>(a.kategori||'REKON')===kat.value).reduce((m,a)=>Math.max(m,Number(a.no)||0),0); document.getElementById('ne_no').value=mx+1; };
+      kat.onchange=calcNo; calcNo();
       const gis=new Set(); try{ uniq('GARDU INDUK').forEach(v=>gis.add(v)); }catch(e){}
       getAllNotes().forEach(a=>{ if(a.gardu&&a.gardu!=='UMUM') gis.add(a.gardu); });
       document.getElementById('dlGI').innerHTML=[...gis].sort().map(v=>'<option value="'+esc(v)+'">').join('');
@@ -1620,7 +1627,7 @@
       const tmp={segmen}; const allEnds=segEnds(tmp), ends=pinEnds(tmp);
       const pos=ends.length?resolveTokenPos(ends[0],{gardu}):null;
       const payload={
-        no:v('ne_no'), penyulang, gardu, tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
+        no:v('ne_no'), kategori:v('ne_kategori'), penyulang, gardu, tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
         segmen, estimasiSelesai:isoToDmy(v('ne_est')), tindakLanjut:v('ne_tindak'),
         lokasiGangguan:v('ne_lokasi'), pelaksana:v('ne_pelaksana'), risiko:v('ne_risiko'),
         hasilMegger:v('ne_megger'), progresPekerjaan:progres,
@@ -1657,10 +1664,10 @@
       const rows=getAllNotes();
       if(!rows.length){ toast('Belum ada catatan untuk di-export'); return; }
       const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-      const head=['NO','PENYULANG','GARDU INDUK','TGL GGN','JENIS GGN','SEGMEN','ESTIMASI SELESAI','TINDAK LANJUT','LOKASI GANGGUAN','PELAKSANA','RISIKO','HASIL MEGGER','PROGRES PEKERJAAN','STATUS'];
+      const head=['NO','PENYULANG','GARDU INDUK','TGL GGN','JENIS GGN','SEGMEN','ESTIMASI SELESAI','TINDAK LANJUT','LOKASI GANGGUAN','PELAKSANA','RISIKO','HASIL MEGGER','PROGRES PEKERJAAN','STATUS','KATEGORI'];
       const lines=[head.join(',')];
       rows.forEach(n=>{
-        lines.push([n.no,n.penyulang,(n.gardu!=='UMUM'?n.gardu:''),n.tglGgn,n.jenisGgn,n.segmen||n.kode,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,(n.statusKode||'')+'. '+(n.statusLabel||'')].map(q).join(','));
+        lines.push([n.no,n.penyulang,(n.gardu!=='UMUM'?n.gardu:''),n.tglGgn,n.jenisGgn,n.segmen||n.kode,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,(n.statusKode||'')+'. '+(n.statusLabel||''),n.kategori].map(q).join(','));
       });
       downloadBlob('\uFEFF'+lines.join('\r\n'), 'laporan-gangguan.csv', 'text/csv;charset=utf-8;');
       toast(rows.length+' catatan diexport ke CSV');
