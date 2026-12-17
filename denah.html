@@ -675,6 +675,11 @@ const BW_GEOJSON_CANDIDATES = [
   './geojson/Batas_Wilayah_Menteng.geojson',
   'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Batas_Wilayah_Menteng.geojson'
 ];
+// ✅ BARU: kandidat file GeoJSON Gardu Distribusi
+const GD_GEOJSON_CANDIDATES = [
+  './geojson/Gardu_Distribusi.geojson',
+  'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Gardu_Distribusi.geojson'
+];
 const DEFAULT_CENTER = [-6.1944, 106.8229], DEFAULT_ZOOM = 13;
 const ESRI_ATTR = 'Citra &copy; Esri, Maxar, Earthstar Geographics';
 const STYLES = {
@@ -892,19 +897,65 @@ function normGH(r){
     kapasitas:String(pick(o,['kapasitas','kva','kapasitas_trafo_kv'])||'').trim(),
     kawasan:String(pick(o,['kawasan','area','wilayah'])||'').trim() };
 }
-function normDist(r){
-  const o=lower(r);
-  const lat=validLat(o['y']), lng=validLng(o['x']);
-  if(lat==null||lng==null) return null;
-  const name=String(o['name']||o['nama']||'').trim();
+
+/* =====================================================================
+   ✅ BARU: parse 1 feature GeoJSON Gardu Distribusi → object distData
+   Struktur output sama persis dengan normDist() dari spreadsheet
+   ===================================================================== */
+function normDistFromGeoJSON(f){
+  if(!f) return null;
+  const g=f.geometry;
+  if(!g || g.type!=='Point' || !Array.isArray(g.coordinates)) return null;
+  // coordinates = [lng, lat] atau [lng, lat, z]
+  let lng=g.coordinates[0], lat=g.coordinates[1];
+  if(!isFinite(lng)||!isFinite(lat)) return null;
+  const p=f.properties||{};
+  // Baca properti dengan fallback nama key (case-insensitive)
+  const o=lower(p);
+  const name=String(pick(o,['name','nama','kode gardu','kode_gardu','kode'])||'').trim();
   if(!name) return null;
-  return { name, gi:String(o['gardu_induk']||'').trim(), penyulang:String(o['penyulang']||'').trim(),
-    trafo:String(o['trafo_gi']||'').trim(), alamat:String(o['alamat']||'').trim(),
-    jenisGardu:String(o['jenis_gardu']||'').trim(), jenisPelayanan:String(o['jenis_pelayanan']||'').trim(),
-    jumlahTrafo:parseNum(o['jumlah_trafo']),
-    kv:parseNum(o['pasitas_trafo_kv']!=null?o['pasitas_trafo_kv']:o['kapasitas_trafo_kv']),
-    kawasan:String(o['kawasan']||'').trim(), lat, lng };
+  // Koordinat: prioritas dari properties X/Y, fallback dari geometry
+  let latP=validLat(pick(o,['y','latitude','lat'])), lngP=validLng(pick(o,['x','longitude','lng','lon']));
+  if(latP!=null && lngP!=null){ lat=latP; lng=lngP; }
+  return {
+    name,
+    gi: String(pick(o,['gardu induk','gi'])||'').trim(),
+    penyulang: String(pick(o,['penyulang','feeder'])||'').trim(),
+    trafo: String(pick(o,['trafo gi','trafo_gi','trafo'])||'').trim(),
+    alamat: String(pick(o,['alamat','address'])||'').trim(),
+    jenisGardu: String(pick(o,['jenis gardu','jenis_gardu','type gardu','type_gardu'])||'').trim(),
+    jenisPelayanan: String(pick(o,['jenis pelayanan','jenis_pelayanan'])||'').trim(),
+    jumlahTrafo: parseNum(pick(o,['jumlah trafo','jumlah_trafo'])),
+    kv: parseNum(pick(o,['kapasitas trafo kva','kapasitas_trafo_kva_','kapasitas_trafo_kv','pasitas_trafo_kv','kva'])),
+    kawasan: String(pick(o,['kawasan','area','wilayah'])||'').trim(),
+    lat, lng
+  };
 }
+
+/* =====================================================================
+   ✅ BARU: fetch GeoJSON Gardu Distribusi dari file lokal / GitHub
+   ===================================================================== */
+async function fetchGarduDistribusiGeoJSON(){
+  let lastErr=null;
+  for(const url of GD_GEOJSON_CANDIDATES){
+    try{
+      const r=await fetch(url);
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const gj=await r.json();
+      if(!gj || !Array.isArray(gj.features)) throw new Error('bukan FeatureCollection valid');
+      const out=[];
+      for(const f of gj.features){
+        const d=normDistFromGeoJSON(f);
+        if(d) out.push(d);
+      }
+      if(!out.length) throw new Error('0 fitur Point valid');
+      console.log('[GD] '+out.length+' gardu distribusi dari GeoJSON');
+      return out;
+    }catch(err){ lastErr=err; console.warn('[GD] gagal', url, err.message); }
+  }
+  throw lastErr||new Error('GeoJSON gardu distribusi tidak ditemukan');
+}
+
 function normStatus(s){ s=String(s||'open').toLowerCase(); if(/selesai|done|normal|penormalan|siaga/.test(s)) return 'done'; if(/proses|progress|kerja|gali|jointing|identifikasi|perapihan|berhenti|berkas|izin/.test(s)) return 'progress'; return 'open'; }
 
 function normNote(r){
@@ -1038,21 +1089,15 @@ function buildEndpointIndex(){
   });
 }
 
-/* =====================================================================
-   ✅ resolveEndpoint() STRICT — hanya exact match dari index
-   Fuzzy alamat/kawasan HANYA untuk token ≥6 karakter (hindari false positive)
-   ===================================================================== */
 function resolveEndpoint(token){
   if(!token) return null;
   const raw=String(token).trim();
   if(!raw) return null;
   const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 
-  // Exact match dari index (prioritas utama)
   if(_epIndex){
     let hit=_epIndex.get(raw.toUpperCase()) || _epIndex.get(norm(raw));
     if(hit) return hit;
-    // Safety-net leading zero GH: GH80 <-> GH0080
     if(/^GH\d/i.test(raw)){
       const num=raw.slice(2);
       const pad='GH'+num.padStart(4,'0');
@@ -1063,7 +1108,6 @@ function resolveEndpoint(token){
     }
   }
 
-  // ✅ Fuzzy match HANYA untuk token panjang (≥6 char) — hindari "S50" match gardu lain
   if(raw.length>=6){
     const U=raw.toUpperCase();
     for(const d of distData){
@@ -1228,7 +1272,7 @@ function renderSktmFromNotes(){
 }
 
 /* =====================================================================
-   ✅ makeEndpointMarker() — ukuran KONSISTEN 16×16px untuk semua jenis
+   makeEndpointMarker — ukuran KONSISTEN 16×16px untuk semua jenis
    ===================================================================== */
 function makeEndpointMarker(p){
   const SIZE = 16;
@@ -1261,8 +1305,7 @@ function visibleBaseKeys(){
 }
 
 /* =====================================================================
-   ✅ renderSKTM() — endpoint digambar TANPA cek visibleBaseKeys saat query aktif
-   (karena base layer sudah dikosongkan renderMarkers)
+   renderSKTM() — endpoint digambar TANPA cek visibleBaseKeys saat query aktif
    ===================================================================== */
 function renderSKTM(){
   if(!sktmLayer) return;
@@ -1284,8 +1327,6 @@ function renderSKTM(){
   }
   const activeQuery = !!(searchMode === 'sktm' && q && searchRegex);
 
-  // ✅ Saat query aktif: base layer kosong, endpoint SELALU digambar
-  //    Saat tidak query: cek visibleBaseKeys agar tidak menumpuk
   const addEp = p => {
     const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
     if(seenEp.has(key)) return; seenEp.add(key);
@@ -1340,32 +1381,41 @@ function sktmPopup(s,p1,p2){
     +'</div>';
 }
 
-/* ================= LOAD DATA ================= */
+/* =====================================================================
+   ✅ LOAD DATA — Gardu Distribusi dari GeoJSON (bukan spreadsheet)
+   ===================================================================== */
 async function loadData(){
   setProgress('Menghubungi server data...');
   notesError=false; distError=false; ghError=false; giError=false; sktmError=false;
-  const [n,d,gh,gi,sk]=await Promise.allSettled([
+  const [n,gh,gi,sk]=await Promise.allSettled([
     fetchJson(APPS_SCRIPT_URL+'notes'),
-    fetchJson(APPS_SCRIPT_URL+'distribusi'),
     fetchJson(APPS_SCRIPT_URL+'garduhubung'),
     fetchJson(APPS_SCRIPT_URL+'garduinduk'),
     fetchJson(APPS_SCRIPT_URL+'sktm')
   ]);
+
+  // ✅ Gardu Distribusi dari GeoJSON lokal
+  setProgress('Memuat gardu distribusi (GeoJSON)...');
+  try{
+    distData = await fetchGarduDistribusiGeoJSON();
+    if(!distData.length) distError=true;
+  }catch(e){
+    distData=[]; distError=true;
+    console.error('[GD] GeoJSON gagal:', e.message);
+  }
+
   setProgress('Memproses data catatan...');
   if(n.status==='fulfilled'&&(Array.isArray(n.value)||(n.value&&Array.isArray(n.value.data)))){
     const dd=Array.isArray(n.value)?n.value:n.value.data;
     notesData=dd.map(normNote).filter(x=>x.id||x.kode||x.text||x.segmen);
   } else { notesData=[]; notesError=true; }
-  setProgress('Memproses data gardu distribusi...');
-  if(d.status==='fulfilled'&&(Array.isArray(d.value)||(d.value&&Array.isArray(d.value.data)))){
-    const dd=Array.isArray(d.value)?d.value:d.value.data;
-    distData=dd.map(normDist).filter(Boolean); if(!distData.length) distError=true;
-  } else { distData=[]; distError=true; }
+
   setProgress('Memproses data gardu hubung...');
   if(gh.status==='fulfilled'&&(Array.isArray(gh.value)||(gh.value&&Array.isArray(gh.value.data)))){
     const dd=Array.isArray(gh.value)?gh.value:gh.value.data;
     ghData=dd.map(normGH).filter(Boolean); if(!ghData.length) ghError=true;
   } else { ghData=[]; ghError=true; }
+
   setProgress('Memproses data gardu induk...');
   garduData=[]; usedDefaultGardu=false; giSource='';
   if(gi.status==='fulfilled'&&Array.isArray(gi.value)){
@@ -1374,6 +1424,7 @@ async function loadData(){
   } else { giError=true; }
   if(!garduData.length&&distData.length){ buildGIListFromDist(); if(garduData.length) giSource='centroid'; }
   if(!garduData.length){ garduData=getDefaultGarduData(); usedDefaultGardu=true; giSource='default'; }
+
   setProgress('Memproses kabel SKTM...');
   if(sk.status==='fulfilled'&&(Array.isArray(sk.value)||(sk.value&&Array.isArray(sk.value.data)))){
     const dd=Array.isArray(sk.value)?sk.value:sk.value.data;
@@ -1405,7 +1456,7 @@ async function loadData(){
   const msgs=[];
   if(giSource==='sheet') msgs.push(garduData.length+' Gardu Induk');
   if(ghData.length) msgs.push(ghData.length+' Gardu Hubung');
-  if(distData.length) msgs.push(distData.length+' Gardu Distribusi');
+  if(distData.length) msgs.push(distData.length+' Gardu Distribusi (GeoJSON)');
   if(sktmData.length) msgs.push(sktmData.length+' Kabel SKTM');
   if(notesData.length) msgs.push(notesData.length+' Catatan Gangguan');
   if(msgs.length) showToast(msgs.join(' • '),4000);
@@ -1510,10 +1561,6 @@ function addGarduToFocus(marker){
   garduFocusLayer.addLayer(marker);
 }
 
-/* =====================================================================
-   ✅ renderMarkers() — saat mode SKTM + query, layer gardu normal DIKOSONGKAN
-   agar tidak duplikat dengan endpoint di sktmFocusLayer
-   ===================================================================== */
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
   if(garduFocusLayer) garduFocusLayer.clearLayers();
@@ -1527,7 +1574,6 @@ function renderMarkers(){
   document.getElementById('countDone').textContent = cnt.done;
   const visible = base.filter(n => currentFilter==='all' || n.status===currentFilter);
 
-  // ✅ Penanda: mode SKTM sedang mencari → sembunyikan gardu normal
   const sktmQueryActive = (searchMode === 'sktm' && !!q);
 
   let searchRegex = null;
@@ -1655,7 +1701,7 @@ function updateNotice(unplaced){
   if(giError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Sheet "Gardu Induk" gagal/kosong.</div>';
   else if(giSource==='centroid') html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Posisi GI dari centroid distribusi.</div>';
   else if(giSource==='default') html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Posisi GI memakai data bawaan.</div>';
-  if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat.</div>';
+  if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat dari GeoJSON. Pastikan file <b>geojson/Gardu_Distribusi.geojson</b> ada di repo.</div>';
   if(ghError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu Hubung gagal dimuat.</div>';
   if(sktmError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Sheet SKTM gagal dimuat. Pastikan Apps Script punya <b>action=sktm</b> lalu deploy Versi Baru.</div>';
   else if(sktmUnresolved>0) html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>'+sktmUnresolved+' kabel SKTM tidak digambar karena ujungnya tidak dikenali di data gardu.</div>';
