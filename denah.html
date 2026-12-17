@@ -170,7 +170,6 @@
     .notice button{margin-top:6px;padding:4px 10px;border:1px solid currentColor;border-radius:8px;background:transparent;
       color:inherit;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
 
-    /* ===== LEGENDA (posisi default, akan dipindahkan ke dock oleh JS) ===== */
     .legend{background:var(--panel-bg);
       color:var(--panel-text);border-radius:16px;box-shadow:var(--shadow);padding:14px 16px;font-size:12px;
       max-height:70vh;overflow-y:auto;min-width:240px;transition:opacity .25s, transform .25s}
@@ -276,9 +275,7 @@
     .chip.bw{background:rgba(234,179,8,.12);color:#b45309;border-color:rgba(234,179,8,.3)}
     .chip.sktm{background:rgba(249,115,22,.12);color:#c2410c;border-color:rgba(249,115,22,.3)}
 
-    /* =====================================================================
-       PANEL CATATAN (posisi default, akan dipindahkan ke dock oleh JS)
-       ===================================================================== */
+    /* ===== PANEL CATATAN ===== */
     .note-panel{
       background:var(--panel-bg);border-radius:16px;box-shadow:var(--shadow);
       display:flex;flex-direction:column;overflow:hidden;
@@ -332,17 +329,15 @@
     .note-card-head .note-main{flex:1;min-width:0}
     .note-card-head .note-title{
       font-size:13px;font-weight:700;color:var(--panel-text);line-height:1.3;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     }
     .note-card-head .note-sub{
       font-size:10.5px;color:var(--panel-sub);margin-top:2px;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     }
     .note-card-head .note-status{
       font-size:10.5px;font-weight:600;margin-top:3px;
     }
     .note-card-head .note-actions{
-      display:flex;gap:4px;flex-shrink:0;
+      display:flex;gap:4px;flex-shrink:0;align-self:flex-start;
     }
     .note-card-head .note-actions button{
       width:26px;height:26px;border:none;border-radius:6px;background:transparent;
@@ -384,7 +379,7 @@
     .note-panel-footer button.json-btn:hover{background:var(--accent-dark)}
 
     .note-toggle-btn{
-      width:48px;height:48px;border-radius:50%;
+      position:relative;width:48px;height:48px;border-radius:50%;
       background:var(--accent);color:#fff;border:none;box-shadow:var(--shadow);
       cursor:pointer;display:flex;align-items:center;justify-content:center;
       transition:transform .2s, background .2s;
@@ -451,9 +446,7 @@
     .note-edit-footer .save-btn{background:var(--accent);color:#fff;border-color:var(--accent)}
     .note-edit-footer .save-btn:hover{background:var(--accent-dark)}
 
-    /* =====================================================================
-       ✅ DOCK KANAN-BAWAH: legenda + catatan ditumpuk, tidak berhimpitan
-       ===================================================================== */
+    /* ===== DOCK KANAN-BAWAH: legenda + catatan ditumpuk ===== */
     .right-dock{position:fixed;right:20px;bottom:30px;z-index:1000;display:flex;flex-direction:column;
       align-items:flex-end;gap:12px;max-height:calc(100vh - 190px);pointer-events:none}
     .right-dock > *{pointer-events:auto}
@@ -470,23 +463,16 @@
     .right-dock .legend-open-btn,
     .right-dock .note-toggle-btn{position:relative;top:auto;right:auto;bottom:auto;left:auto}
 
-    /* panel catatan: header/footer tidak ikut mengecil, hanya daftar yang scroll */
     .note-panel-header,.note-panel-footer{flex-shrink:0}
     .note-panel-header h4{white-space:nowrap}
     .note-panel-body{flex:1 1 auto;min-height:0}
     .note-list{max-height:none;padding-right:2px}
     .note-filter-btn.active .dot{background:#fff !important}
 
-    /* kartu catatan: teks tidak lagi terpotong/tertimpa */
     .note-card{flex-shrink:0}
-    .note-card-head .note-title{white-space:normal;overflow:visible;text-overflow:clip;
-      overflow-wrap:anywhere;line-height:1.35}
-    .note-card-head .note-title .note-title{display:block}
-    .note-card-head .note-title .note-sub,
-    .note-card-head .note-sub{display:block;margin-top:2px;font-weight:500;white-space:normal;
-      overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+    .note-card-head .note-title{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+    .note-card-head .note-sub{display:block;margin-top:2px;font-weight:500;white-space:normal;overflow-wrap:anywhere}
     .note-card-head .note-status{line-height:1.3}
-    .note-card-head .note-actions{align-self:flex-start}
 
     @media (max-width:768px){
       .header{padding:10px 14px}
@@ -556,9 +542,6 @@
   <button id="sidebarHandle" class="sidebar-handle" onclick="toggleSidebar()" title="Tutup/Buka panel"></button>
 </div>
 
-<!-- =====================================================================
-     Tombol & Panel (akan dipindahkan ke dock oleh JS)
-     ===================================================================== -->
 <div class="legend" id="legend">
   <div class="legend-header"><h4>Keterangan</h4><button class="legend-close" onclick="toggleLegend()" title="Tutup legenda"><span data-ico="x" data-size="16"></span></button></div>
   <div class="legend-item"><div class="legend-icon gardu"></div><span>Gardu Induk</span></div>
@@ -847,7 +830,7 @@ function setSearchMode(mode){
     hint.textContent='Mode Gardu: ketik kode/nama gardu, gardu yang cocok tampil meski lapisan peta dimatikan. Kabel SKTM tetap normal.';
     input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
   } else {
-    hint.textContent='Mode Kabel: ketik kode gardu (mis. KN21), kabel SKTM beserta 2 gardu ujungnya akan muncul meski lapisan peta dimatikan.';
+    hint.textContent='Mode Kabel: ketik kode gardu (mis. KN21) → muncul kabel SKTM beserta 2 gardu ujungnya di posisi ASLI (tanpa duplikasi).';
     input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
   }
   renderMarkers();
@@ -1257,6 +1240,12 @@ function visibleBaseKeys(){
   garduData.forEach(g=>{ if(!currentGarduFilter||giKey(g.nama)===giKey(currentGarduFilter)||giKey(g.kode)===giKey(currentGarduFilter)) s.add('GI|'+k(g.lat,g.lng)); });
   return s;
 }
+
+/* =====================================================================
+   ✅ renderSKTM() DIPERBAIKI — endpoint digambar TANPA cek visibleBaseKeys
+   saat query aktif (karena base layer sudah dikosongkan renderMarkers),
+   sehingga tidak ada marker ganda.
+   ===================================================================== */
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
@@ -1267,13 +1256,6 @@ function renderSKTM(){
   const seenEp = new Set();
   let visKeys = null;
   const epType = p => p.kind==='Gardu Hubung'?'GH':(p.kind==='Gardu Induk'?'GI':'GD');
-  const addEp = p => {
-    const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
-    if(seenEp.has(key)) return; seenEp.add(key);
-    if(!visKeys) visKeys = visibleBaseKeys();
-    if(visKeys.has(key)) return;
-    sktmFocusLayer.addLayer(makeEndpointMarker(p));
-  };
 
   let searchRegex = null;
   if(searchMode === 'sktm' && q){
@@ -1283,6 +1265,19 @@ function renderSKTM(){
     } catch(e){ searchRegex = null; }
   }
   const activeQuery = !!(searchMode === 'sktm' && q && searchRegex);
+
+  // ✅ Saat query aktif: renderMarkers sudah mengosongkan layer gardu normal,
+  //    jadi endpoint SELALU digambar di focus layer (tanpa cek visibleBaseKeys).
+  //    Saat tidak query: cek visibleBaseKeys agar tidak menumpuk dengan marker normal.
+  const addEp = p => {
+    const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
+    if(seenEp.has(key)) return; seenEp.add(key);
+    if(!activeQuery){
+      if(!visKeys) visKeys = visibleBaseKeys();
+      if(visKeys.has(key)) return;
+    }
+    sktmFocusLayer.addLayer(makeEndpointMarker(p));
+  };
 
   sktmData.forEach(s => {
     const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
@@ -1493,11 +1488,15 @@ function baseNotes(){
   });
 }
 
-function addGarduToFocus(marker, type){
+function addGarduToFocus(marker){
   if(!garduFocusLayer) return;
   garduFocusLayer.addLayer(marker);
 }
 
+/* =====================================================================
+   ✅ renderMarkers() DIPERBAIKI — saat mode SKTM + ada ketikan,
+   layer gardu normal (GI/GD/GH) TIDAK dirender → tidak ada marker ganda.
+   ===================================================================== */
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
   if(garduFocusLayer) garduFocusLayer.clearLayers();
@@ -1510,6 +1509,9 @@ function renderMarkers(){
   document.getElementById('countProgress').textContent = cnt.progress;
   document.getElementById('countDone').textContent = cnt.done;
   const visible = base.filter(n => currentFilter==='all' || n.status===currentFilter);
+
+  // ✅ Penanda: mode SKTM sedang mencari → sembunyikan gardu normal
+  const sktmQueryActive = (searchMode === 'sktm' && !!q);
 
   let searchRegex = null;
   if(searchMode === 'gardu' && q){
@@ -1525,57 +1527,63 @@ function renderMarkers(){
   };
 
   const garduPts = [];
-  garduData.forEach(g => {
-    if(currentGarduFilter && giKey(g.nama)!==giKey(currentGarduFilter) && giKey(g.kode)!==giKey(currentGarduFilter)) return;
-    const hay = g.nama + ' ' + g.kode;
-    const match = filterGardu(hay);
-    if(!match) return;
-    const m = L.marker([g.lat,g.lng], {icon:createGarduIcon(), zIndexOffset:100});
-    m.bindPopup(createGarduPopup(g), {className:'custom-popup', maxWidth:320});
-    m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-16]});
-    if(activeGarduQuery){
-      addGarduToFocus(m, 'GI');
-    } else {
-      garduLayer.addLayer(m);
-    }
-    garduPts.push([g.lat, g.lng]);
-  });
+  if(!sktmQueryActive){
+    garduData.forEach(g => {
+      if(currentGarduFilter && giKey(g.nama)!==giKey(currentGarduFilter) && giKey(g.kode)!==giKey(currentGarduFilter)) return;
+      const hay = g.nama + ' ' + g.kode;
+      const match = filterGardu(hay);
+      if(!match) return;
+      const m = L.marker([g.lat,g.lng], {icon:createGarduIcon(), zIndexOffset:100});
+      m.bindPopup(createGarduPopup(g), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-16]});
+      if(activeGarduQuery){
+        addGarduToFocus(m);
+      } else {
+        garduLayer.addLayer(m);
+      }
+      garduPts.push([g.lat, g.lng]);
+    });
+  }
 
   let distShown = 0; const distPts = [];
-  distData.forEach(d => {
-    if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
-    const hay = [d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
-    const match = filterGardu(hay);
-    if(!match) return;
-    const m = L.marker([d.lat,d.lng], {icon:createDistIcon(d.gi), zIndexOffset:50});
-    m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
-    m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
-    if(activeGarduQuery){
-      addGarduToFocus(m, 'GD');
-    } else if(showDist){
-      distLayer.addLayer(m); distShown++;
-    }
-    distPts.push([d.lat, d.lng]);
-  });
-  document.getElementById('countDist').textContent = showDist ? distShown+'/'+distData.length : distData.length;
+  if(!sktmQueryActive){
+    distData.forEach(d => {
+      if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
+      const hay = [d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
+      const match = filterGardu(hay);
+      if(!match) return;
+      const m = L.marker([d.lat,d.lng], {icon:createDistIcon(d.gi), zIndexOffset:50});
+      m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
+      if(activeGarduQuery){
+        addGarduToFocus(m);
+      } else if(showDist){
+        distLayer.addLayer(m); distShown++;
+      }
+      distPts.push([d.lat, d.lng]);
+    });
+  }
+  document.getElementById('countDist').textContent = sktmQueryActive ? distData.length : (showDist ? distShown+'/'+distData.length : distData.length);
 
   let ghShown = 0; const ghPts = [];
-  ghData.forEach(g => {
-    if(currentGarduFilter && giKey(g.gi)!==giKey(currentGarduFilter)) return;
-    const hay = [g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ');
-    const match = filterGardu(hay);
-    if(!match) return;
-    const m = L.marker([g.lat,g.lng], {icon:createGHIcon(), zIndexOffset:75});
-    m.bindPopup(createGHPopup(g), {className:'custom-popup', maxWidth:320});
-    m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-10]});
-    if(activeGarduQuery){
-      addGarduToFocus(m, 'GH');
-    } else if(showGH){
-      ghLayer.addLayer(m); ghShown++;
-    }
-    ghPts.push([g.lat, g.lng]);
-  });
-  document.getElementById('countGH').textContent = showGH ? ghShown+'/'+ghData.length : ghData.length;
+  if(!sktmQueryActive){
+    ghData.forEach(g => {
+      if(currentGarduFilter && giKey(g.gi)!==giKey(currentGarduFilter)) return;
+      const hay = [g.nama,g.kode,g.gi,g.penyulang,g.alamat,g.kawasan].join(' ');
+      const match = filterGardu(hay);
+      if(!match) return;
+      const m = L.marker([g.lat,g.lng], {icon:createGHIcon(), zIndexOffset:75});
+      m.bindPopup(createGHPopup(g), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(g.nama), {direction:'top', offset:[0,-10]});
+      if(activeGarduQuery){
+        addGarduToFocus(m);
+      } else if(showGH){
+        ghLayer.addLayer(m); ghShown++;
+      }
+      ghPts.push([g.lat, g.lng]);
+    });
+  }
+  document.getElementById('countGH').textContent = sktmQueryActive ? ghData.length : (showGH ? ghShown+'/'+ghData.length : ghData.length);
 
   const groups = new Map(); let unplaced = 0;
   visible.forEach(n => {
@@ -1787,9 +1795,7 @@ function pickSuggest(i){
   document.addEventListener('mousedown',e=>{ if(!e.target.closest('.search-box')) closeSuggest(); });
 })();
 
-/* =====================================================================
-   Panel Catatan
-   ===================================================================== */
+/* ================= PANEL CATATAN ================= */
 function getAllNotes(){
   return notesData.slice().sort((a,b)=>(b.ts||0)-(a.ts||0) || (Number(a.no)||0)-(Number(b.no)||0));
 }
@@ -1836,7 +1842,7 @@ function renderNoteList(){
     const when=n.ts?new Date(n.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
     const seg=(n.segmen||n.kode||'').trim();
     const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:'',n.kategori==='NON REKON'?'Non Rekon':''].filter(Boolean).map(esc).join(' · ');
-    const summary = (seg?'<span class="note-title">'+esc(seg)+'</span>':'<span style="color:var(--panel-sub)">'+esc(n.text||'Tanpa segmen')+'</span>')
+    const summary = (seg?'<span class="note-title">'+esc(seg)+'</span>':'<span class="note-title" style="color:var(--panel-sub)">'+esc(n.text||'Tanpa segmen')+'</span>')
       + (sub?'<span class="note-sub">'+sub+'</span>':'');
     const rows=[['clip','Kategori',n.kategori],['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
     const detailHtml = rows.length
@@ -1956,7 +1962,7 @@ function saveNoteEdit(){
     document.getElementById(!penyulang?'ne_penyulang':!gardu?'ne_gi':'ne_segmen').focus();
     return;
   }
-  showToast('Edit catatan melalui dashboard utama (index.html)',3000);
+  showToast('Edit/simpan catatan melalui dashboard utama (index.html)',3000);
   closeNoteEdit();
 }
 
