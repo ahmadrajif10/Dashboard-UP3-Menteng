@@ -279,8 +279,8 @@
        ✅ BARU: Panel Catatan (ditiru dari index.html)
        ===================================================================== */
     .note-panel{
-      position:fixed;bottom:20px;right:20px;z-index:1000;
-      width:360px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);
+      position:fixed;bottom:20px;right:20px;z-index:1002;
+      width:380px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);
       background:var(--panel-bg);border-radius:16px;box-shadow:var(--shadow);
       display:flex;flex-direction:column;overflow:hidden;
       transition:opacity .25s, transform .25s;
@@ -385,7 +385,7 @@
     .note-panel-footer button.json-btn:hover{background:var(--accent-dark)}
 
     .note-toggle-btn{
-      position:fixed;bottom:20px;right:20px;z-index:999;
+      position:fixed;bottom:20px;right:20px;z-index:1001;
       width:48px;height:48px;border-radius:50%;
       background:var(--accent);color:#fff;border:none;box-shadow:var(--shadow);
       cursor:pointer;display:flex;align-items:center;justify-content:center;
@@ -464,6 +464,8 @@
       .legend-open-btn{bottom:auto;top:76px;left:12px;right:auto}
       .note-panel{bottom:10px;right:10px;left:10px;width:auto;max-height:calc(100vh - 20px)}
       .note-toggle-btn{bottom:10px;right:10px}
+      .note-edit-card{max-width:100%;margin:10px}
+      .note-edit-body .form-grid{grid-template-columns:1fr}
     }
 </style>
 </head>
@@ -558,13 +560,16 @@
 <button class="legend-open-btn" id="legendOpenBtn" onclick="toggleLegend()" title="Buka legenda"><span data-ico="map" data-size="20"></span></button>
 
 <!-- =====================================================================
-     ✅ BARU: Panel Catatan (ditiru dari index.html)
+     ✅ BARU: Tombol Toggle Panel Catatan
      ===================================================================== -->
 <button class="note-toggle-btn" id="noteToggleBtn" onclick="toggleNotePanel()" title="Buka/tutup panel catatan">
   <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
   <span class="note-toggle-count" id="noteToggleCount">0</span>
 </button>
 
+<!-- =====================================================================
+     ✅ BARU: Panel Catatan (ditiru dari index.html)
+     ===================================================================== -->
 <div class="note-panel collapsed" id="notePanel">
   <div class="note-panel-header">
     <h4>
@@ -728,7 +733,7 @@ let usedDefaultGardu=false,giSource='';
 let currentFilter='all',currentSearch='',currentGarduFilter='';
 let searchMode='gardu';
 let categoryFilter='all';
-let noteFilter='all';   // ✅ BARU: filter status di panel catatan
+let noteFilter='all';
 
 let _epIndex=null;
 let _searchT=null;
@@ -1345,17 +1350,24 @@ async function loadData(){
   buildEndpointIndex();
   buildSuggestPool();
   populateGarduFilter();
-  populateNoteGarduDatalist();   // ✅ BARU: isi datalist GI di modal edit
+  populateNoteGarduDatalist();
 
   const safe=(fn,name)=>{ try{ fn(); }catch(e){ console.error('[render] '+name+' gagal:', e); } };
   safe(renderMarkers,'renderMarkers');
   safe(renderSKTM,'renderSKTM');
   safe(renderSktmFromNotes,'renderSktmFromNotes');
-  safe(renderNoteList,'renderNoteList');   // ✅ BARU
+  safe(renderNoteList,'renderNoteList');
   safe(fitToData,'fitToData');
 
   document.getElementById('loading').style.display='none';
   loadBatasWilayah();
+
+  // ✅ BARU: auto-open panel catatan jika ada data
+  if(notesData.length){
+    notePanelOpen=true;
+    document.getElementById('notePanel').classList.remove('collapsed');
+  }
+
   const msgs=[];
   if(giSource==='sheet') msgs.push(garduData.length+' Gardu Induk');
   if(ghData.length) msgs.push(ghData.length+' Gardu Hubung');
@@ -1646,226 +1658,7 @@ function populateGarduFilter(){
   const addOpt=(label)=>{ const k=giKey(label); if(!k||seen.has(k)) return; seen.add(k); const o=document.createElement('option'); o.value=label; o.textContent=label; sel.appendChild(o); };
   garduData.forEach(g=>addOpt(g.nama));
   distData.forEach(d=>{ if(d.gi) addOpt(d.gi); });
-  ghData.forEach(g=>{ if(g.gi) addOpt(d.gi); });
-}
-
-/* =====================================================================
-   ✅ BARU: Fungsi untuk panel catatan (ditiru dari index.html)
-   ===================================================================== */
-function getAllNotes(){
-  return notesData.slice().sort((a,b)=>(b.ts||0)-(a.ts||0) || (Number(a.no)||0)-(Number(b.no)||0));
-}
-function findNote(id){
-  return notesData.find(n=>n.id===id) || null;
-}
-function populateNoteGarduDatalist(){
-  const gis=new Set();
-  garduData.forEach(g=>{ if(g.nama) gis.add(g.nama); });
-  distData.forEach(d=>{ if(d.gi) gis.add(d.gi); });
-  ghData.forEach(g=>{ if(g.gi) gis.add(g.gi); });
-  document.getElementById('dlGI').innerHTML=[...gis].sort().map(v=>'<option value="'+esc(v)+'">').join('');
-}
-function dmyToIso(v){ const m=String(v||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
-function isoToDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+'-'+m[2]+'-'+m[1]:''; }
-
-function nextNoForKategori(kat){
-  const k=(kat||'REKON').toUpperCase().trim();
-  const mx=notesData.reduce((m,a)=>{
-    if((a.kategori||'REKON').toUpperCase().trim()!==k) return m;
-    const n=Number(a.no); return isFinite(n)?Math.max(m,n):m;
-  },0);
-  return mx+1;
-}
-
-function renderNoteList(){
-  const box=document.getElementById('noteList');
-  const cnt=document.getElementById('notePanelCount');
-  const toggleCnt=document.getElementById('noteToggleCount');
-  const q=(document.getElementById('noteSearchInput').value||'').toLowerCase().trim();
-  let list=getAllNotes();
-  const total=list.length;
-  cnt.textContent=total;
-  if(toggleCnt) toggleCnt.textContent=total;
-  if(noteFilter!=='all') list=list.filter(n=>n.status===noteFilter);
-  if(q) list=list.filter(n=>[n.no,n.kategori,n.penyulang,n.gardu,n.jenisGgn,n.segmen,n.kode,n.tglGgn,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,n.text,n.status,n.statusLabel].join(' ').toLowerCase().includes(q));
-  if(!list.length){
-    box.innerHTML='<p class="note-empty">'+(total?'Tidak ada catatan yang cocok.':'Belum ada catatan di spreadsheet.')+'</p>';
-    return;
-  }
-  box.innerHTML=list.map(n=>{
-    const col=(STATUS[n.status]||STATUS.open).color;
-    const lbl=n.statusLabel || (STATUS[n.status]||STATUS.open).label;
-    const when=n.ts?new Date(n.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-    const seg=(n.segmen||n.kode||'').trim();
-    const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:'',n.kategori==='NON REKON'?'Non Rekon':''].filter(Boolean).map(esc).join(' · ');
-    const summary = (seg?'<span class="note-title">'+esc(seg)+'</span>':'<span style="color:var(--panel-sub)">'+esc(n.text||'Tanpa segmen')+'</span>')
-      + (sub?'<span class="note-sub">'+sub+'</span>':'');
-    const rows=[['clip','Kategori',n.kategori],['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
-    const detailHtml = rows.length
-      ? rows.map(r=>'<div class="detail-row"><span class="ic">'+ico(r[0],14)+'</span><span><b>'+r[1]+':</b> '+esc(r[2])+'</span></div>').join('')
-      : '<p style="padding:8px 0;color:var(--panel-sub)">Belum ada detail.</p>';
-    return `<div class="note-card" data-note-id="${esc(n.id)}">
-      <div class="note-card-head" onclick="toggleNoteDetail('${esc(n.id)}')">
-        <span class="status-dot" style="background:${col}"></span>
-        <div class="note-main">
-          <div class="note-title">${summary}</div>
-          <div class="note-status" style="color:${col}">${esc(lbl)}</div>
-        </div>
-        <div class="note-actions">
-          <button class="locate-btn" onclick="event.stopPropagation();locateNoteOnMap('${esc(n.id)}')" title="Lihat di peta">
-            ${ico('map',16)}
-          </button>
-          <button class="edit-btn" onclick="event.stopPropagation();openNoteEditById('${esc(n.id)}')" title="Edit">
-            ${ico('doc',16)}
-          </button>
-          <button class="del-btn" onclick="event.stopPropagation();deleteNoteById('${esc(n.id)}')" title="Hapus">
-            ${ico('x',16)}
-          </button>
-        </div>
-      </div>
-      <div class="note-card-detail" id="note-detail-${esc(n.id)}">${detailHtml}</div>
-    </div>`;
-  }).join('');
-}
-function toggleNoteDetail(id){
-  const el=document.getElementById('note-detail-'+id);
-  if(!el) return;
-  el.classList.toggle('show');
-}
-function locateNoteOnMap(id){
-  const n=findNote(id);
-  if(!n){ showToast('Catatan tidak ditemukan',2000); return; }
-  const ends=pinEndsFromSegmen(n.segmen);
-  if(!ends.length){ showToast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin di peta',2500); return; }
-  const p1=resolveEndpoint(ends[0]), p2=ends[1]?resolveEndpoint(ends[1]):null;
-  if(!p1){ showToast('Ujung "'+ends[0]+'" tidak ditemukan di data gardu',2500); return; }
-  const pts=[[p1.lat,p1.lng]];
-  if(p2) pts.push([p2.lat,p2.lng]);
-  if(pts.length===1){
-    map.flyTo(pts[0],16,{duration:0.9});
-  } else {
-    const bounds=L.latLngBounds(pts);
-    map.flyToBounds(bounds,{padding:[80,80],maxZoom:16,duration:0.9});
-  }
-  // Pulse marker sementara di 2 ujung
-  setTimeout(()=>{
-    pts.forEach(([lat,lng])=>{
-      const pulse=L.circleMarker([lat,lng],{
-        radius:12,color:'#e11d48',fillColor:'#e11d48',fillOpacity:.6,weight:3,
-        className:'note-pulse-temp'
-      }).addTo(map);
-      setTimeout(()=>map.removeLayer(pulse),2500);
-    });
-  },400);
-  showToast('Menuju '+n.segmen+' ('+n.statusLabel+')',2000);
-}
-function openNoteEditById(id){
-  const n=findNote(id);
-  if(!n){ showToast('Catatan tidak ditemukan',2000); return; }
-  openNoteEditForm(n);
-}
-function deleteNoteById(id){
-  if(!confirm('Hapus catatan ini? Tindakan tidak dapat dibatalkan.')) return;
-  // Catatan dari sheet tidak bisa dihapus dari denah (read-only dari sisi ini)
-  showToast('Hapus catatan melalui dashboard utama (index.html)',3000);
-}
-function openNoteEditForm(n){
-  document.getElementById('noteEditTitle').textContent=n?'Update Catatan':'Catatan Baru';
-  document.getElementById('noteEditSub').textContent=n?('NO: '+(n.no||'—')+' • '+n.segmen):'Catatan baru';
-  const set=(i,v)=>{ document.getElementById(i).value=v==null?'':v; };
-  if(n){
-    set('ne_no',n.no||'');
-    set('ne_kategori',n.kategori||'REKON');
-    set('ne_penyulang',n.penyulang||'');
-    set('ne_gi',n.gardu==='UMUM'?'':n.gardu);
-    set('ne_tgl',n.tglGgn?dmyToIso(n.tglGgn):'');
-    set('ne_jenis',n.jenisGgn||'');
-    set('ne_segmen',n.segmen||n.kode||'');
-    set('ne_est',n.estimasiSelesai?dmyToIso(n.estimasiSelesai):'');
-    set('ne_tindak',n.tindakLanjut||'');
-    set('ne_lokasi',n.lokasiGangguan||'');
-    set('ne_pelaksana',n.pelaksana||'');
-    set('ne_risiko',n.risiko||'');
-    set('ne_megger',n.hasilMegger||'');
-    set('ne_progres',n.progresPekerjaan||n.text||'');
-    set('ne_status',n.statusKode||1);
-    document.getElementById('ne_kategori').disabled=true;
-  } else {
-    set('ne_no',nextNoForKategori('REKON'));
-    set('ne_kategori','REKON');
-    set('ne_penyulang','');
-    set('ne_gi','');
-    set('ne_tgl','');
-    set('ne_jenis','SKTM');
-    set('ne_segmen','');
-    set('ne_est','');
-    set('ne_tindak','');
-    set('ne_lokasi','');
-    set('ne_pelaksana','');
-    set('ne_risiko','');
-    set('ne_megger','');
-    set('ne_progres','');
-    set('ne_status',1);
-    document.getElementById('ne_kategori').disabled=false;
-  }
-  document.getElementById('noteEditModal').classList.add('show');
-}
-function closeNoteEdit(){
-  document.getElementById('noteEditModal').classList.remove('show');
-}
-function saveNoteEdit(){
-  const v=id=>document.getElementById(id).value.trim();
-  const penyulang=v('ne_penyulang'), gardu=v('ne_gi'), segmen=v('ne_segmen');
-  if(!penyulang||!gardu||!segmen){
-    showToast('Penyulang, Gardu Induk, dan Segmen wajib diisi',2500);
-    document.getElementById(!penyulang?'ne_penyulang':!gardu?'ne_gi':'ne_segmen').focus();
-    return;
-  }
-  const stg=+v('ne_status')||1, S=STAGES[stg];
-  const progres=v('ne_progres');
-  const allEnds=segEndsFromSegmen(segmen), ends=pinEndsFromSegmen(segmen);
-  const payload={
-    no:v('ne_no'), kategori:v('ne_kategori'), penyulang, gardu,
-    tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
-    segmen, estimasiSelesai:isoToDmy(v('ne_est')), tindakLanjut:v('ne_tindak'),
-    lokasiGangguan:v('ne_lokasi'), pelaksana:v('ne_pelaksana'), risiko:v('ne_risiko'),
-    hasilMegger:v('ne_megger'), progresPekerjaan:progres,
-    statusKode:stg, status:S.group, statusLabel:S.label,
-    text:progres||v('ne_lokasi'), kode:allEnds[0]||'',
-    segmenA:allEnds[0]||'', segmenB:allEnds[1]||''
-  };
-  // Catatan dari sheet tidak bisa ditulis dari denah (read-only)
-  showToast('Edit catatan melalui dashboard utama (index.html)',3000);
-  closeNoteEdit();
-}
-
-function exportNotesCSV(){
-  const rows=getAllNotes();
-  if(!rows.length){ showToast('Belum ada catatan untuk di-export',2500); return; }
-  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const head=['NO','PENYULANG','GARDU INDUK','TGL GGN','JENIS GGN','SEGMEN','ESTIMASI SELESAI','TINDAK LANJUT','LOKASI GANGGUAN','PELAKSANA','RISIKO','HASIL MEGGER','PROGRES PEKERJAAN','STATUS','KATEGORI'];
-  const lines=[head.join(',')];
-  rows.forEach(n=>{
-    lines.push([n.no,n.penyulang,(n.gardu!=='UMUM'?n.gardu:''),n.tglGgn,n.jenisGgn,n.segmen||n.kode,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,(n.statusKode||'')+'. '+(n.statusLabel||''),n.kategori].map(q).join(','));
-  });
-  const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url; a.download='laporan-gangguan.csv';
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast(rows.length+' catatan diexport ke CSV',2500);
-}
-function exportNotesJSON(){
-  const rows=getAllNotes();
-  if(!rows.length){ showToast('Belum ada catatan untuk di-export',2500); return; }
-  const blob=new Blob([JSON.stringify(rows,null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');
-  a.href=url; a.download='notes-gangguan.json';
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast(rows.length+' catatan diexport ke JSON',2500);
+  ghData.forEach(g=>{ if(g.gi) addOpt(g.gi); });
 }
 
 document.getElementById('searchInput').addEventListener('input',e=>{
@@ -1971,6 +1764,221 @@ function pickSuggest(i){
   box.addEventListener('mousemove',e=>{ const el=e.target.closest('.sug-item'); if(el&&+el.dataset.i!==_sugIdx) setSugActive(+el.dataset.i); });
   document.addEventListener('mousedown',e=>{ if(!e.target.closest('.search-box')) closeSuggest(); });
 })();
+
+/* =====================================================================
+   ✅ BARU: Fungsi Panel Catatan (ditiru dari index.html)
+   ===================================================================== */
+function getAllNotes(){
+  return notesData.slice().sort((a,b)=>(b.ts||0)-(a.ts||0) || (Number(a.no)||0)-(Number(b.no)||0));
+}
+function findNote(id){
+  return notesData.find(n=>n.id===id) || null;
+}
+function populateNoteGarduDatalist(){
+  const gis=new Set();
+  garduData.forEach(g=>{ if(g.nama) gis.add(g.nama); });
+  distData.forEach(d=>{ if(d.gi) gis.add(d.gi); });
+  ghData.forEach(g=>{ if(g.gi) gis.add(g.gi); });
+  document.getElementById('dlGI').innerHTML=[...gis].sort().map(v=>'<option value="'+esc(v)+'">').join('');
+}
+function dmyToIso(v){ const m=String(v||'').trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
+function isoToDmy(v){ const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m?(+m[3])+'-'+m[2]+'-'+m[1]:''; }
+
+function nextNoForKategori(kat){
+  const k=(kat||'REKON').toUpperCase().trim();
+  const mx=notesData.reduce((m,a)=>{
+    if((a.kategori||'REKON').toUpperCase().trim()!==k) return m;
+    const n=Number(a.no); return isFinite(n)?Math.max(m,n):m;
+  },0);
+  return mx+1;
+}
+
+function renderNoteList(){
+  const box=document.getElementById('noteList');
+  const cnt=document.getElementById('notePanelCount');
+  const toggleCnt=document.getElementById('noteToggleCount');
+  const q=(document.getElementById('noteSearchInput').value||'').toLowerCase().trim();
+  let list=getAllNotes();
+  const total=list.length;
+  cnt.textContent=total;
+  if(toggleCnt) toggleCnt.textContent=total;
+  if(noteFilter!=='all') list=list.filter(n=>n.status===noteFilter);
+  if(q) list=list.filter(n=>[n.no,n.kategori,n.penyulang,n.gardu,n.jenisGgn,n.segmen,n.kode,n.tglGgn,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,n.text,n.status,n.statusLabel].join(' ').toLowerCase().includes(q));
+  if(!list.length){
+    box.innerHTML='<p class="note-empty">'+(total?'Tidak ada catatan yang cocok.':'Belum ada catatan di spreadsheet.')+'</p>';
+    return;
+  }
+  box.innerHTML=list.map(n=>{
+    const col=(STATUS[n.status]||STATUS.open).color;
+    const lbl=n.statusLabel || (STATUS[n.status]||STATUS.open).label;
+    const when=n.ts?new Date(n.ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+    const seg=(n.segmen||n.kode||'').trim();
+    const sub=[n.penyulang,(n.gardu&&n.gardu!=='UMUM')?n.gardu:'',n.kategori==='NON REKON'?'Non Rekon':''].filter(Boolean).map(esc).join(' · ');
+    const summary = (seg?'<span class="note-title">'+esc(seg)+'</span>':'<span style="color:var(--panel-sub)">'+esc(n.text||'Tanpa segmen')+'</span>')
+      + (sub?'<span class="note-sub">'+sub+'</span>':'');
+    const rows=[['clip','Kategori',n.kategori],['bolt','Jenis',n.jenisGgn],['cal','Tgl Gangguan',n.tglGgn],['cal','Estimasi Selesai',n.estimasiSelesai],['pin','Lokasi',n.lokasiGangguan],['arrow','Tindak Lanjut',n.tindakLanjut],['user','Pelaksana',n.pelaksana],['warn','Risiko',n.risiko],['chart','Hasil Megger',n.hasilMegger],['clip','Progres',n.progresPekerjaan],['clock','Dicatat',when]].filter(r=>r[2]);
+    const detailHtml = rows.length
+      ? rows.map(r=>'<div class="detail-row"><span class="ic">'+ico(r[0],14)+'</span><span><b>'+r[1]+':</b> '+esc(r[2])+'</span></div>').join('')
+      : '<p style="padding:8px 0;color:var(--panel-sub)">Belum ada detail.</p>';
+    return `<div class="note-card" data-note-id="${esc(n.id)}">
+      <div class="note-card-head" onclick="toggleNoteDetail('${esc(n.id)}')">
+        <span class="status-dot" style="background:${col}"></span>
+        <div class="note-main">
+          <div class="note-title">${summary}</div>
+          <div class="note-status" style="color:${col}">${esc(lbl)}</div>
+        </div>
+        <div class="note-actions">
+          <button class="locate-btn" onclick="event.stopPropagation();locateNoteOnMap('${esc(n.id)}')" title="Lihat di peta">
+            ${ico('map',16)}
+          </button>
+          <button class="edit-btn" onclick="event.stopPropagation();openNoteEditById('${esc(n.id)}')" title="Edit">
+            ${ico('doc',16)}
+          </button>
+          <button class="del-btn" onclick="event.stopPropagation();deleteNoteById('${esc(n.id)}')" title="Hapus">
+            ${ico('x',16)}
+          </button>
+        </div>
+      </div>
+      <div class="note-card-detail" id="note-detail-${esc(n.id)}">${detailHtml}</div>
+    </div>`;
+  }).join('');
+}
+function toggleNoteDetail(id){
+  const el=document.getElementById('note-detail-'+id);
+  if(!el) return;
+  el.classList.toggle('show');
+}
+function locateNoteOnMap(id){
+  const n=findNote(id);
+  if(!n){ showToast('Catatan tidak ditemukan',2000); return; }
+  const ends=pinEndsFromSegmen(n.segmen);
+  if(!ends.length){ showToast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin di peta',2500); return; }
+  const p1=resolveEndpoint(ends[0]), p2=ends[1]?resolveEndpoint(ends[1]):null;
+  if(!p1){ showToast('Ujung "'+ends[0]+'" tidak ditemukan di data gardu',2500); return; }
+  const pts=[[p1.lat,p1.lng]];
+  if(p2) pts.push([p2.lat,p2.lng]);
+  if(pts.length===1){
+    map.flyTo(pts[0],16,{duration:0.9});
+  } else {
+    const bounds=L.latLngBounds(pts);
+    map.flyToBounds(bounds,{padding:[80,80],maxZoom:16,duration:0.9});
+  }
+  setTimeout(()=>{
+    pts.forEach(([lat,lng])=>{
+      const pulse=L.circleMarker([lat,lng],{
+        radius:12,color:'#e11d48',fillColor:'#e11d48',fillOpacity:.6,weight:3
+      }).addTo(map);
+      setTimeout(()=>map.removeLayer(pulse),2500);
+    });
+  },400);
+  showToast('Menuju '+n.segmen+' ('+n.statusLabel+')',2000);
+}
+function openNoteEditById(id){
+  const n=findNote(id);
+  if(!n){ showToast('Catatan tidak ditemukan',2000); return; }
+  openNoteEditForm(n);
+}
+function deleteNoteById(id){
+  if(!confirm('Hapus catatan ini? Tindakan tidak dapat dibatalkan.')) return;
+  showToast('Hapus catatan melalui dashboard utama (index.html)',3000);
+}
+function openNoteEditForm(n){
+  document.getElementById('noteEditTitle').textContent=n?'Update Catatan':'Catatan Baru';
+  document.getElementById('noteEditSub').textContent=n?('NO: '+(n.no||'—')+' • '+n.segmen):'Catatan baru';
+  const set=(i,v)=>{ document.getElementById(i).value=v==null?'':v; };
+  if(n){
+    set('ne_no',n.no||'');
+    set('ne_kategori',n.kategori||'REKON');
+    set('ne_penyulang',n.penyulang||'');
+    set('ne_gi',n.gardu==='UMUM'?'':n.gardu);
+    set('ne_tgl',n.tglGgn?dmyToIso(n.tglGgn):'');
+    set('ne_jenis',n.jenisGgn||'');
+    set('ne_segmen',n.segmen||n.kode||'');
+    set('ne_est',n.estimasiSelesai?dmyToIso(n.estimasiSelesai):'');
+    set('ne_tindak',n.tindakLanjut||'');
+    set('ne_lokasi',n.lokasiGangguan||'');
+    set('ne_pelaksana',n.pelaksana||'');
+    set('ne_risiko',n.risiko||'');
+    set('ne_megger',n.hasilMegger||'');
+    set('ne_progres',n.progresPekerjaan||n.text||'');
+    set('ne_status',n.statusKode||1);
+    document.getElementById('ne_kategori').disabled=true;
+  } else {
+    set('ne_no',nextNoForKategori('REKON'));
+    set('ne_kategori','REKON');
+    set('ne_penyulang','');
+    set('ne_gi','');
+    set('ne_tgl','');
+    set('ne_jenis','SKTM');
+    set('ne_segmen','');
+    set('ne_est','');
+    set('ne_tindak','');
+    set('ne_lokasi','');
+    set('ne_pelaksana','');
+    set('ne_risiko','');
+    set('ne_megger','');
+    set('ne_progres','');
+    set('ne_status',1);
+    document.getElementById('ne_kategori').disabled=false;
+  }
+  document.getElementById('noteEditModal').classList.add('show');
+}
+function closeNoteEdit(){
+  document.getElementById('noteEditModal').classList.remove('show');
+}
+function saveNoteEdit(){
+  const v=id=>document.getElementById(id).value.trim();
+  const penyulang=v('ne_penyulang'), gardu=v('ne_gi'), segmen=v('ne_segmen');
+  if(!penyulang||!gardu||!segmen){
+    showToast('Penyulang, Gardu Induk, dan Segmen wajib diisi',2500);
+    document.getElementById(!penyulang?'ne_penyulang':!gardu?'ne_gi':'ne_segmen').focus();
+    return;
+  }
+  const stg=+v('ne_status')||1, S=STAGES[stg];
+  const progres=v('ne_progres');
+  const allEnds=segEndsFromSegmen(segmen), ends=pinEndsFromSegmen(segmen);
+  const payload={
+    no:v('ne_no'), kategori:v('ne_kategori'), penyulang, gardu,
+    tglGgn:isoToDmy(v('ne_tgl')), jenisGgn:v('ne_jenis'),
+    segmen, estimasiSelesai:isoToDmy(v('ne_est')), tindakLanjut:v('ne_tindak'),
+    lokasiGangguan:v('ne_lokasi'), pelaksana:v('ne_pelaksana'), risiko:v('ne_risiko'),
+    hasilMegger:v('ne_megger'), progresPekerjaan:progres,
+    statusKode:stg, status:S.group, statusLabel:S.label,
+    text:progres||v('ne_lokasi'), kode:allEnds[0]||'',
+    segmenA:allEnds[0]||'', segmenB:allEnds[1]||''
+  };
+  showToast('Edit catatan melalui dashboard utama (index.html)',3000);
+  closeNoteEdit();
+}
+
+function exportNotesCSV(){
+  const rows=getAllNotes();
+  if(!rows.length){ showToast('Belum ada catatan untuk di-export',2500); return; }
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const head=['NO','PENYULANG','GARDU INDUK','TGL GGN','JENIS GGN','SEGMEN','ESTIMASI SELESAI','TINDAK LANJUT','LOKASI GANGGUAN','PELAKSANA','RISIKO','HASIL MEGGER','PROGRES PEKERJAAN','STATUS','KATEGORI'];
+  const lines=[head.join(',')];
+  rows.forEach(n=>{
+    lines.push([n.no,n.penyulang,(n.gardu!=='UMUM'?n.gardu:''),n.tglGgn,n.jenisGgn,n.segmen||n.kode,n.estimasiSelesai,n.tindakLanjut,n.lokasiGangguan,n.pelaksana,n.risiko,n.hasilMegger,n.progresPekerjaan,(n.statusKode||'')+'. '+(n.statusLabel||''),n.kategori].map(q).join(','));
+  });
+  const blob=new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='laporan-gangguan.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(rows.length+' catatan diexport ke CSV',2500);
+}
+function exportNotesJSON(){
+  const rows=getAllNotes();
+  if(!rows.length){ showToast('Belum ada catatan untuk di-export',2500); return; }
+  const blob=new Blob([JSON.stringify(rows,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='notes-gangguan.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast(rows.length+' catatan diexport ke JSON',2500);
+}
 
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
