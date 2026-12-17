@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Denah Lokasi Gardu - PLN UP2D Menteng</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<!-- ✅ BARU: Marker Clustering -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -240,32 +237,6 @@
     .leaflet-bar{border:none!important;box-shadow:var(--shadow)!important;border-radius:12px!important;overflow:hidden}
     .leaflet-control-attribution{background:var(--panel-bg)!important;color:var(--panel-sub)!important;border-radius:8px 0 0 0}
     .leaflet-control-attribution a{color:var(--accent)!important}
-
-    /* ✅ BARU: Style untuk cluster marker */
-    .marker-cluster-custom{
-      background:transparent !important;
-    }
-    .marker-cluster-small{
-      background-color:rgba(2,132,199,.25) !important;
-    }
-    .marker-cluster-small div{
-      background-color:rgba(2,132,199,.75) !important;
-      color:#fff !important;
-    }
-    .marker-cluster-medium{
-      background-color:rgba(245,158,11,.25) !important;
-    }
-    .marker-cluster-medium div{
-      background-color:rgba(245,158,11,.75) !important;
-      color:#fff !important;
-    }
-    .marker-cluster-large{
-      background-color:rgba(225,29,72,.25) !important;
-    }
-    .marker-cluster-large div{
-      background-color:rgba(225,29,72,.75) !important;
-      color:#fff !important;
-    }
 
     .gi-wrap{position:relative;width:25px;height:25px}
     .gi-pin{position:absolute;inset:0;border-radius:6px;background:var(--accent);border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;z-index:2}
@@ -697,8 +668,6 @@
 <div id="toast" class="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<!-- ✅ BARU: Marker Clustering Library -->
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 /* ================= KONFIG ================= */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
@@ -763,7 +732,6 @@ function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,
 /* ================= STATE ================= */
 let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
 let garduData=[],notesData=[],distData=[],ghData=[],sktmData=[];
-// ✅ BARU: distLayer & ghLayer sekarang MarkerClusterGroup
 let distLayer,notesLayer,garduLayer,ghLayer,bwLayer,sktmLayer;
 let sktmFocusLayer;
 let garduFocusLayer;
@@ -1070,15 +1038,21 @@ function buildEndpointIndex(){
   });
 }
 
+/* =====================================================================
+   ✅ resolveEndpoint() STRICT — hanya exact match dari index
+   Fuzzy alamat/kawasan HANYA untuk token ≥6 karakter (hindari false positive)
+   ===================================================================== */
 function resolveEndpoint(token){
   if(!token) return null;
   const raw=String(token).trim();
   if(!raw) return null;
   const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 
+  // Exact match dari index (prioritas utama)
   if(_epIndex){
     let hit=_epIndex.get(raw.toUpperCase()) || _epIndex.get(norm(raw));
     if(hit) return hit;
+    // Safety-net leading zero GH: GH80 <-> GH0080
     if(/^GH\d/i.test(raw)){
       const num=raw.slice(2);
       const pad='GH'+num.padStart(4,'0');
@@ -1089,6 +1063,7 @@ function resolveEndpoint(token){
     }
   }
 
+  // ✅ Fuzzy match HANYA untuk token panjang (≥6 char) — hindari "S50" match gardu lain
   if(raw.length>=6){
     const U=raw.toUpperCase();
     for(const d of distData){
@@ -1169,17 +1144,12 @@ function bwPopup(feature){
 function renderBatasWilayah(gj){
   if(bwLayer){ map.removeLayer(bwLayer); }
   activeBW=null;
-  // ✅ BARU: render GeoJSON via Canvas renderer untuk performa
-  bwLayer=L.geoJSON(gj,{
-    style:bwStyle,
-    renderer: L.canvas({padding:1}),
-    onEachFeature:function(feature,layer){
+  bwLayer=L.geoJSON(gj,{ style:bwStyle, onEachFeature:function(feature,layer){
       layer.bindPopup(bwPopup(feature),{className:'custom-popup',maxWidth:340});
       layer.on({ mouseover:function(e){ if(e.target!==activeBW) e.target.setStyle(bwStyleHover()); },
         mouseout:function(e){ if(e.target!==activeBW) bwLayer.resetStyle(e.target); },
         click:function(e){ L.DomEvent.stopPropagation(e); selectBW(e.target); } });
-    }
-  });
+    }});
   if(showBW) bwLayer.addTo(map);
   const cb=document.getElementById('toggleBW'); if(cb) cb.checked=showBW;
   document.getElementById('countBW').textContent=(gj.features||[]).length;
@@ -1237,8 +1207,7 @@ function renderSktmFromNotes(){
 
     const col=(STATUS[n.status]||STATUS.open).color;
     const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{
-      color:col, weight:3, opacity:.85, dashArray:'10 6', className:'sktm-flow', interactive:true,
-      renderer: L.canvas({padding:1})   // ✅ Canvas renderer
+      color:col, weight:3, opacity:.85, dashArray:'10 6', className:'sktm-flow', interactive:true
     });
     line.bindTooltip(esc(n.segmen)+' • '+esc(n.penyulang||''),{sticky:true,direction:'center'});
     line.bindPopup(noteSktmPopup(n,p1,p2),{className:'custom-popup',maxWidth:340});
@@ -1259,7 +1228,7 @@ function renderSktmFromNotes(){
 }
 
 /* =====================================================================
-   makeEndpointMarker() — ukuran KONSISTEN 16×16px untuk semua jenis
+   ✅ makeEndpointMarker() — ukuran KONSISTEN 16×16px untuk semua jenis
    ===================================================================== */
 function makeEndpointMarker(p){
   const SIZE = 16;
@@ -1292,7 +1261,8 @@ function visibleBaseKeys(){
 }
 
 /* =====================================================================
-   renderSKTM() — endpoint digambar TANPA cek visibleBaseKeys saat query aktif
+   ✅ renderSKTM() — endpoint digambar TANPA cek visibleBaseKeys saat query aktif
+   (karena base layer sudah dikosongkan renderMarkers)
    ===================================================================== */
 function renderSKTM(){
   if(!sktmLayer) return;
@@ -1314,6 +1284,8 @@ function renderSKTM(){
   }
   const activeQuery = !!(searchMode === 'sktm' && q && searchRegex);
 
+  // ✅ Saat query aktif: base layer kosong, endpoint SELALU digambar
+  //    Saat tidak query: cek visibleBaseKeys agar tidak menumpuk
   const addEp = p => {
     const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
     if(seenEp.has(key)) return; seenEp.add(key);
@@ -1331,10 +1303,7 @@ function renderSKTM(){
     if(activeQuery){
       const hay = s.code + ' ' + s.a + ' ' + s.b;
       if(!searchRegex.test(hay)) return;
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {
-        color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true,
-        renderer: L.canvas({padding:1})   // ✅ Canvas renderer
-      });
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true});
       line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
       line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
       sktmFocusLayer.addLayer(line);
@@ -1342,10 +1311,7 @@ function renderSKTM(){
       drawn++;
       drawnPts.push([p1.lat, p1.lng],[p2.lat, p2.lng]);
     } else if(showSKTM){
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {
-        color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true,
-        renderer: L.canvas({padding:1})   // ✅ Canvas renderer
-      });
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true});
       line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
       line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
       sktmLayer.addLayer(line);
@@ -1545,7 +1511,8 @@ function addGarduToFocus(marker){
 }
 
 /* =====================================================================
-   renderMarkers() — saat mode SKTM + query, layer gardu normal DIKOSONGKAN
+   ✅ renderMarkers() — saat mode SKTM + query, layer gardu normal DIKOSONGKAN
+   agar tidak duplikat dengan endpoint di sktmFocusLayer
    ===================================================================== */
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
@@ -1560,6 +1527,7 @@ function renderMarkers(){
   document.getElementById('countDone').textContent = cnt.done;
   const visible = base.filter(n => currentFilter==='all' || n.status===currentFilter);
 
+  // ✅ Penanda: mode SKTM sedang mencari → sembunyikan gardu normal
   const sktmQueryActive = (searchMode === 'sktm' && !!q);
 
   let searchRegex = null;
@@ -2049,44 +2017,10 @@ function exportNotesJSON(){
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
   hydrateIcons(); setProgress('Membuka peta...');
-  // ✅ BARU: preferCanvas:true untuk performa
-  map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false,preferCanvas:true});
+  map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
   L.control.zoom({position:'topright'}).addTo(map);
-  // ✅ BARU: MarkerClusterGroup untuk GD & GH
-  distLayer=L.markerClusterGroup({
-    maxClusterRadius: 50,
-    spiderfyOnMaxZoom: true,
-    showCoverageOnHover: false,
-    disableClusteringAtZoom: 17,
-    iconCreateFunction: function(cluster) {
-      const count = cluster.getChildCount();
-      let size = 'small', cls = '';
-      if(count >= 100){ size = 'large'; }
-      else if(count >= 10){ size = 'medium'; }
-      return L.divIcon({
-        html: '<div style="background:#0284c7;color:#fff;border-radius:50%;width:'+(size==='large'?48:size==='medium'?40:32)+'px;height:'+(size==='large'?48:size==='medium'?40:32)+'px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:'+(size==='large'?14:12)+'px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)">'+count+'</div>',
-        className: 'marker-cluster-custom',
-        iconSize: L.point(size==='large'?48:size==='medium'?40:32, size==='large'?48:size==='medium'?40:32)
-      });
-    }
-  }).addTo(map);
-  ghLayer=L.markerClusterGroup({
-    maxClusterRadius: 40,
-    spiderfyOnMaxZoom: true,
-    showCoverageOnHover: false,
-    disableClusteringAtZoom: 17,
-    iconCreateFunction: function(cluster) {
-      const count = cluster.getChildCount();
-      let size = 'small', cls = '';
-      if(count >= 50){ size = 'large'; }
-      else if(count >= 10){ size = 'medium'; }
-      return L.divIcon({
-        html: '<div style="background:#7c3aed;color:#fff;border-radius:50%;width:'+(size==='large'?44:size==='medium'?36:28)+'px;height:'+(size==='large'?44:size==='medium'?36:28)+'px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:'+(size==='large'?13:11)+'px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35)">'+count+'</div>',
-        className: 'marker-cluster-custom',
-        iconSize: L.point(size==='large'?44:size==='medium'?36:28, size==='large'?44:size==='medium'?36:28)
-      });
-    }
-  }).addTo(map);
+  distLayer=L.layerGroup().addTo(map);
+  ghLayer=L.layerGroup().addTo(map);
   sktmLayer=L.layerGroup().addTo(map);
   sktmFocusLayer=L.layerGroup().addTo(map);
   garduFocusLayer=L.layerGroup().addTo(map);
