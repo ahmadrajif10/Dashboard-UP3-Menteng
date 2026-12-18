@@ -9,9 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- ✅ PixiJS v7 + pixi-viewport -->
-  <script src="https://cdn.jsdelivr.net/npm/pixi.js@7.3.2/dist/pixi.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/pixi-viewport@5.0.1/dist/viewport.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
   <script>
     tailwind.config = {
       theme: { extend: {
@@ -26,19 +24,40 @@
     ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:9999px}
     ::-webkit-scrollbar-thumb:hover{background:#94a3b8}
 
-    /* ✅ PixiJS canvas menggantikan SVG DOM */
-    #sldContent{ position:absolute; inset:0; width:100%; height:100%; background:#0f172a; overflow:hidden; }
-    #sldContent canvas{ display:block; width:100% !important; height:100% !important; cursor:grab; }
-    #sldContent canvas:active{ cursor:grabbing; }
+    /* ✅ GPU-accelerated SVG container */
+    #sldContent{ 
+      position:absolute; inset:0; width:100%; height:100%; background:#0f172a;
+      will-change:transform; transform:translateZ(0);
+    }
+    #sldContent svg{ 
+      display:block; width:100%; height:100%; cursor:grab;
+      will-change:transform; transform:translateZ(0);
+    }
+    #sldContent svg:active{ cursor:grabbing; }
 
     .sld-flash{animation:sldflash 1.2s ease-out}
     @keyframes sldflash{0%,100%{opacity:1}25%{opacity:.15}50%{opacity:1}75%{opacity:.15}}
     .ctx-item:hover{background:#f1f5f9}
 
+    /* ✅ Canvas overlay untuk pulse (GPU rendered) */
+    #pulseCanvas{
+      position:absolute; inset:0; width:100%; height:100%;
+      pointer-events:none; z-index:30;
+      will-change:transform; transform:translateZ(0);
+    }
+
     .ne-in{width:100%;padding:.5rem .75rem;background:#f8fafc;border:1px solid #cbd5e1;border-radius:.75rem;font-size:.875rem;color:#1e293b}
     .ne-in:focus{outline:none;border-color:#14a2ba;box-shadow:0 0 0 3px rgba(20,162,186,.2);background:#fff}
     .ne-in[readonly]{background:#f1f5f9;color:#64748b}
     .ne-lb{display:block;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.25rem}
+    
+    /* Pin di diagram: tersembunyi, tampil 2 detik (titik tengah + cincin pulse) lalu hilang */
+    .sld-pin{opacity:0;pointer-events:none;transition:opacity .2s ease}
+    .sld-pin.pulsing{opacity:1;pointer-events:auto}
+    .sld-pin .ring{transform-box:fill-box;transform-origin:center;opacity:0;pointer-events:none}
+    .sld-pin.pulsing .ring-a{animation:pinRing 1s ease-out 2}
+    .sld-pin.pulsing .ring-b{animation:pinRing .75s ease-out .5s 2}
+    @keyframes pinRing{0%{transform:scale(.8);opacity:.65}100%{transform:scale(3.8);opacity:0}}
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased flex flex-col md:flex-row min-h-screen">
@@ -156,7 +175,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M7 15v6m10-6v6"/>
             </svg>
           </div>
-          <div><h3 class="font-bold text-slate-900 leading-tight">Single Line Diagram UP2D Menteng</h3><p class="text-xs text-slate-500" id="sldSubtitle">Diagram interaktif (PixiJS + Viewport Culling)</p></div>
+          <div><h3 class="font-bold text-slate-900 leading-tight">Single Line Diagram UP2D Menteng</h3><p class="text-xs text-slate-500" id="sldSubtitle">Diagram interaktif (GPU Accelerated)</p></div>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <span class="text-[10px] font-bold text-slate-500 mr-0.5 hidden sm:inline">FILTER PIN:</span>
@@ -170,7 +189,6 @@
       </div>
       <div class="flex-1 flex flex-col lg:flex-row min-h-0 bg-slate-100">
         <div class="flex-1 relative min-h-[300px]">
-          <!-- ✅ PixiJS canvas container -->
           <div id="sldCanvas" class="absolute left-0 right-0 top-0" style="bottom:22px">
             <div id="sldPlaceholder" class="h-full flex flex-col items-center justify-center text-slate-400 p-6">
               <svg class="w-20 h-20 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24">
@@ -182,6 +200,8 @@
               <p class="font-medium text-slate-600">Memuat diagram…</p><p class="text-xs mt-1">Scroll / 2 jari = geser • Ctrl+Scroll = zoom • Drag = geser</p>
             </div>
             <div id="sldContent" class="hidden"></div>
+            <!-- ✅ Canvas overlay untuk pulse (GPU rendered) -->
+            <canvas id="pulseCanvas"></canvas>
           </div>
           <div id="modeHint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-10 bg-[#14a2ba] text-white text-xs font-semibold px-4 py-2 rounded-full shadow-lg flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-white animate-pulse"></span><span id="modeHintText"></span></div>
           <div id="kodeNavBar" class="hidden absolute top-2 left-1/2 -translate-x-1/2 z-10 bg-slate-900/85 text-white rounded-full shadow-md flex items-center gap-0.5 px-1.5 py-0.5">
@@ -218,7 +238,7 @@
           <div class="p-4 border-b border-slate-100 shrink-0">
             <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
               <svg class="w-3.5 h-3.5 text-[#14a2ba]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-              <span>Cari di Diagram</span>
+              <span>Cari di Diagram (SVG)</span>
             </label>
             <div class="relative">
               <input type="text" id="sldSearch" oninput="searchSLD()" placeholder="Gardu, penyulang, kode..." class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#14a2ba]/30 focus:border-[#14a2ba]">
@@ -315,20 +335,105 @@
 
   <script>
   /* =====================================================================
-     ✅ PIXIJS + VIEWPORT CULLING ENGINE
+     ✅ CANVAS PULSE ENGINE (GPU Accelerated)
      ===================================================================== */
-  let pixiApp = null;
-  let pixiViewport = null;
-  let sldSprite = null;          // Texture SVG background
-  let pinsContainer = null;      // Container untuk pins (dengan culling)
-  let pulseContainer = null;     // Container untuk pulse rings
-  let sldTexture = null;         // Cached texture
-  let sldOriginalSize = { w: 0, h: 0 };
-  let sldTextIndex = [];         // Dictionary text untuk search
-  let pixiPins = new Map();      // Map<noteId+tok, PIXI.Graphics>
-  let activePulses = [];         // Array pulse animations
-  let cullingEnabled = true;
-  let lastCullBounds = null;
+  let pulseCanvas, pulseCtx, pulseDpr;
+  let activePulses = [];
+  let pulseAnimFrame = null;
+
+  function initPulseCanvas(){
+    pulseCanvas = document.getElementById('pulseCanvas');
+    if(!pulseCanvas) return;
+    pulseCtx = pulseCanvas.getContext('2d', { alpha: true });
+    resizePulseCanvas();
+    window.addEventListener('resize', resizePulseCanvas);
+  }
+
+  function resizePulseCanvas(){
+    if(!pulseCanvas) return;
+    const parent = pulseCanvas.parentElement;
+    pulseDpr = window.devicePixelRatio || 1;
+    const w = parent.clientWidth;
+    const h = parent.clientHeight;
+    pulseCanvas.width = w * pulseDpr;
+    pulseCanvas.height = h * pulseDpr;
+    pulseCanvas.style.width = w + 'px';
+    pulseCanvas.style.height = h + 'px';
+    if(pulseCtx) pulseCtx.setTransform(pulseDpr, 0, 0, pulseDpr, 0, 0);
+  }
+
+  function hexToRgb(hex){
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    return m ? { r: parseInt(m[1],16), g: parseInt(m[2],16), b: parseInt(m[3],16) } : { r: 239, g: 68, b: 68 };
+  }
+
+  function addPulse(x, y, color, duration){
+    activePulses.push({
+      x, y,
+      color: hexToRgb(color || '#ef4444'),
+      startTime: performance.now(),
+      duration: duration || 2000
+    });
+    if(!pulseAnimFrame) startPulseLoop();
+  }
+
+  function clearPulses(){
+    activePulses = [];
+    if(pulseCtx && pulseCanvas){
+      pulseCtx.clearRect(0, 0, pulseCanvas.width/pulseDpr, pulseCanvas.height/pulseDpr);
+    }
+    if(pulseAnimFrame){
+      cancelAnimationFrame(pulseAnimFrame);
+      pulseAnimFrame = null;
+    }
+  }
+
+  function pulseLoop(now){
+    if(!pulseCtx || !pulseCanvas){ pulseAnimFrame = null; return; }
+    const w = pulseCanvas.width / pulseDpr;
+    const h = pulseCanvas.height / pulseDpr;
+    pulseCtx.clearRect(0, 0, w, h);
+
+    activePulses = activePulses.filter(p => (now - p.startTime) < p.duration);
+
+    activePulses.forEach(p => {
+      const elapsed = now - p.startTime;
+      const progress = elapsed / p.duration;
+      if(progress >= 1) return;
+
+      for(let ring = 0; ring < 2; ring++){
+        const ringProgress = Math.max(0, Math.min(1, (progress - ring * 0.25) * 2));
+        if(ringProgress <= 0 || ringProgress >= 1) continue;
+
+        const radius = 9 + ringProgress * 45;
+        const opacity = (1 - ringProgress) * 0.85;
+
+        pulseCtx.beginPath();
+        pulseCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        pulseCtx.strokeStyle = `rgba(${p.color.r},${p.color.g},${p.color.b},${opacity})`;
+        pulseCtx.lineWidth = 2.5;
+        pulseCtx.stroke();
+      }
+
+      const dotOpacity = 1 - progress * 0.5;
+      pulseCtx.beginPath();
+      pulseCtx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      pulseCtx.fillStyle = `rgba(${p.color.r},${p.color.g},${p.color.b},${dotOpacity})`;
+      pulseCtx.fill();
+    });
+
+    if(activePulses.length > 0){
+      pulseAnimFrame = requestAnimationFrame(pulseLoop);
+    } else {
+      pulseAnimFrame = null;
+      pulseCtx.clearRect(0, 0, w, h);
+    }
+  }
+
+  function startPulseLoop(){
+    if(pulseAnimFrame) return;
+    pulseAnimFrame = requestAnimationFrame(pulseLoop);
+  }
 
   /* ================= KONFIG ================= */
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec';
@@ -348,651 +453,26 @@
 
   let all=[], view=[], freq={}, last=null, visibleLimit=10;
   let charts={lokasi:null,penyebab:null,gi:null}, refreshTimer=null;
-  let sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
+  let panZoom=null, sldMode=null, editingNoteId=null, sldEditPos={x:0,y:0,type:'note'};
   let svgLoaded=false, svgPromise=null;
   let pinStatusFilter='all', pinsHidden=false;
   let sldPinR=9, sldIndex=null, wheelMode='pan', hDragging=false, sldSearchT=null, pulseT=null, notesOpen=false, pullBusy=false, RZ_TOTAL=null, clampOn=false, scaleK=null, offX=0, offY=0, sldBounds=null;
   let notes = {};
   try { notes = JSON.parse(localStorage.getItem('pln_sld_notes') || '{}'); } catch(e){ notes = {}; }
 
-  /* =====================================================================
-     ✅ PIXIJS INITIALIZATION
-     ===================================================================== */
-  function initPixiApp(){
-    const container = document.getElementById('sldContent');
-    if(pixiApp) return;
-
-    // Create PixiJS Application
-    pixiApp = new PIXI.Application({
-      resizeTo: container,
-      backgroundColor: 0x0f172a,
-      antialias: true,
-      resolution: window.devicePixelRatio || 1,
-      autoDensity: true,
-      powerPreference: 'high-performance'
-    });
-
-    container.appendChild(pixiApp.view);
-
-    // Create viewport (pan/zoom seperti Google Maps)
-    pixiViewport = new pixiViewport.Viewport({
-      screenWidth: container.clientWidth,
-      screenHeight: container.clientHeight,
-      worldWidth: 4000,
-      worldHeight: 3000,
-      events: pixiApp.renderer.events
-    });
-
-    // Enable interactions
-    pixiViewport
-      .drag({ wheel: true, wheelScroll: 0.001 })
-      .pinch()
-      .wheel({ smooth: 10 })
-      .decelerate();
-
-    pixiApp.stage.addChild(pixiViewport);
-
-    // Create containers
-    pinsContainer = new PIXI.Container();
-    pulseContainer = new PIXI.Container();
-    pixiViewport.addChild(pinsContainer);
-    pixiViewport.addChild(pulseContainer);
-
-    // ✅ Viewport culling: update visibility on move/zoom
-    pixiViewport.on('moved', () => { if(cullingEnabled) updateCulling(); });
-    pixiViewport.on('zoomed', () => { if(cullingEnabled) updateCulling(); });
-
-    // ✅ Ticker untuk pulse animation
-    pixiApp.ticker.add(pulseTicker);
-
-    // Handle resize
-    window.addEventListener('resize', () => {
-      if(pixiApp) pixiApp.renderer.resize(container.clientWidth, container.clientHeight);
-    });
-  }
-
-  /* =====================================================================
-     ✅ VIEWPORT CULLING - hanya render pins yang terlihat
-     ===================================================================== */
-  function updateCulling(){
-    if(!pixiViewport || !pinsContainer) return;
-    const visibleBounds = pixiViewport.getVisibleBounds();
-    lastCullBounds = visibleBounds;
-
-    let culled = 0, visible = 0;
-    pinsContainer.children.forEach(pin => {
-      if(!pin._pinData) return;
-      const x = pin._pinData.x;
-      const y = pin._pinData.y;
-      const inView = x >= visibleBounds.left - 50 && x <= visibleBounds.right + 50 &&
-                     y >= visibleBounds.top - 50 && y <= visibleBounds.bottom + 50;
-      if(pin.visible !== inView){
-        pin.visible = inView;
-        if(inView) visible++; else culled++;
-      }
-    });
-
-    // Debug (uncomment untuk lihat stats)
-    // console.log(`[Culling] visible: ${visible}, culled: ${culled}`);
-  }
-
-  /* =====================================================================
-     ✅ PULSE ANIMATION TICKER (60fps)
-     ===================================================================== */
-  function pulseTicker(delta){
-    if(activePulses.length === 0) return;
-
-    const now = performance.now();
-    const toRemove = [];
-
-    activePulses.forEach((pulse, idx) => {
-      const elapsed = now - pulse.startTime;
-      if(elapsed > pulse.duration){
-        toRemove.push(idx);
-        if(pulse.ringA) pulse.ringA.destroy();
-        if(pulse.ringB) pulse.ringB.destroy();
-        if(pulse.dot) pulse.dot.destroy();
-        return;
-      }
-
-      const progress = elapsed / pulse.duration;
-
-      // Ring A (first)
-      if(pulse.ringA){
-        const rProgress = Math.max(0, Math.min(1, progress * 2));
-        const radius = 9 + rProgress * 45;
-        const alpha = (1 - rProgress) * 0.85;
-        pulse.ringA.clear();
-        pulse.ringA.lineStyle(2.5, pulse.color, alpha);
-        pulse.ringA.drawCircle(0, 0, radius);
-      }
-
-      // Ring B (delayed)
-      if(pulse.ringB){
-        const bProgress = Math.max(0, Math.min(1, (progress - 0.25) * 2));
-        if(bProgress > 0){
-          const radius = 9 + bProgress * 45;
-          const alpha = (1 - bProgress) * 0.85;
-          pulse.ringB.clear();
-          pulse.ringB.lineStyle(2.5, pulse.color, alpha);
-          pulse.ringB.drawCircle(0, 0, radius);
-          pulse.ringB.visible = true;
-        } else {
-          pulse.ringB.visible = false;
-        }
-      }
-
-      // Center dot
-      if(pulse.dot){
-        const dotAlpha = 1 - progress * 0.5;
-        pulse.dot.clear();
-        pulse.dot.beginFill(pulse.color, dotAlpha);
-        pulse.dot.drawCircle(0, 0, 9);
-        pulse.dot.endFill();
-      }
-    });
-
-    // Remove finished pulses (reverse order)
-    for(let i = toRemove.length - 1; i >= 0; i--){
-      activePulses.splice(toRemove[i], 1);
-    }
-  }
-
-  /* =====================================================================
-     ✅ LOAD SVG AS TEXTURE
-     ===================================================================== */
-  async function loadSLDAsTexture(url){
-    const response = await fetch(url);
-    if(!response.ok) throw new Error('HTTP ' + response.status);
-    const svgText = await response.text();
-
-    // Parse SVG untuk extract text elements (untuk search)
-    extractTextFromSVG(svgText);
-
-    // Convert SVG → Canvas → Texture
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width || 4000;
-        canvas.height = img.height || 3000;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        URL.revokeObjectURL(url);
-
-        const texture = PIXI.Texture.from(canvas);
-        sldOriginalSize = { w: canvas.width, h: canvas.height };
-        resolve({ texture, width: canvas.width, height: canvas.height });
-      };
-
-      img.onerror = (e) => {
-        URL.revokeObjectURL(url);
-        reject(e);
-      };
-
-      img.src = url;
-    });
-  }
-
-  /* =====================================================================
-     ✅ EXTRACT TEXT FROM SVG (untuk search functionality)
-     ===================================================================== */
-  function extractTextFromSVG(svgText){
-    sldTextIndex = [];
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(svgText, 'image/svg+xml');
-    const textElements = doc.querySelectorAll('text, tspan');
-
-    textElements.forEach(el => {
-      const content = (el.textContent || '').trim();
-      if(!content) return;
-
-      // Get position from x, y attributes
-      const x = parseFloat(el.getAttribute('x')) || 0;
-      const y = parseFloat(el.getAttribute('y')) || 0;
-
-      sldTextIndex.push({
-        text: content,
-        x: x,
-        y: y,
-        norm: norm(content)
-      });
-    });
-
-    console.log(`[PixiJS] Extracted ${sldTextIndex.length} text elements for search`);
-  }
-
-  /* =====================================================================
-     ✅ ENSURE SLD LOADED (PixiJS version)
-     ===================================================================== */
-  async function ensureSLDLoaded(){
-    if(svgLoaded) return;
-    if(svgPromise) return svgPromise;
-
-    svgPromise = (async () => {
-      const ph = document.getElementById('sldPlaceholder');
-      const ct = document.getElementById('sldContent');
-      const sub = document.getElementById('sldSubtitle');
-
-      ph.classList.add('hidden');
-      ct.classList.remove('hidden');
-      sub.textContent = 'Memuat diagram (PixiJS)...';
-
-      // Init PixiJS
-      initPixiApp();
-
-      let lastErr = null;
-      for(const url of SLD_CANDIDATES){
-        try{
-          let to;
-          const timeout = new Promise((_, rej) => { to = setTimeout(() => rej(new Error('Timeout memuat '+url)), 25000); });
-          let result;
-          try{ result = await Promise.race([loadSLDAsTexture(url), timeout]); }
-          finally{ clearTimeout(to); }
-
-          const { texture, width, height } = result;
-          sldTexture = texture;
-
-          // Create sprite dari texture
-          sldSprite = new PIXI.Sprite(texture);
-          sldSprite.x = 0;
-          sldSprite.y = 0;
-          sldSprite.width = width;
-          sldSprite.height = height;
-
-          // Set viewport world size
-          pixiViewport.worldWidth = width;
-          pixiViewport.worldHeight = height;
-
-          // Add sprite to viewport
-          pixiViewport.addChildAt(sldSprite, 0);
-
-          // Set bounds
-          sldBounds = { x: 0, y: 0, w: width, h: height };
-          sldPinR = Math.max(height * 0.002, 6);
-
-          svgLoaded = true;
-          sub.textContent = 'Diagram siap (PixiJS) • scroll/2 jari=geser, Ctrl+scroll=zoom, drag=geser';
-
-          // Fit viewport
-          setTimeout(() => {
-            pixiViewport.fitWorld();
-            pixiViewport.moveCenter(width/2, height/2);
-          }, 100);
-
-          // Load notes
-          pullNotesFromCloud();
-          return;
-
-        } catch(e){
-          lastErr = e;
-          console.warn('[PixiJS] gagal load', url, e.message);
-        }
-      }
-
-      // Error state
-      ct.innerHTML = `<div class="h-full flex flex-col items-center justify-center text-center p-8 text-rose-500">
-        <svg class="w-16 h-16 mx-auto mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-        <p class="font-bold text-lg">SLD Gagal Dimuat</p>
-        <p class="text-sm mt-1">${lastErr ? lastErr.message : 'Tidak ada URL yang berhasil'}</p>
-      </div>`;
-      sub.textContent = 'Error memuat diagram';
-    })();
-
-    svgPromise.catch(() => {}).finally(() => { if(!svgLoaded) svgPromise = null; });
-    return svgPromise;
-  }
-
-  /* =====================================================================
-     ✅ DRAW MARKERS (PixiJS + Viewport Culling)
-     ===================================================================== */
-  function drawMarkers(){
-    // Clear existing pins
-    pinsContainer.removeChildren();
-    pixiPins.clear();
-
-    if(pinsHidden || !svgLoaded || !pixiViewport) return;
-
-    const R = sldPinR;
-    const allNotes = getAllNotes();
-    const used = {};
-    const miss = [];
-    const warned = new Set();
-
-    allNotes.forEach(n => {
-      if(pinStatusFilter !== 'all' && (n.status || 'open') !== pinStatusFilter) return;
-
-      const ends = pinEnds(n);
-      ends.forEach(tok => {
-        const pos = resolveTokenPos(tok, n);
-        if(!pos){ miss.push(tok); return; }
-
-        const key = Math.round(pos.x) + ',' + Math.round(pos.y);
-        const c = (used[key] = (used[key] || 0) + 1);
-        const x = pos.x + (c - 1) * R * 2.4;
-        const y = pos.y;
-        const col = STATUS_COLOR[n.status] || '#14a2ba';
-        const label = n.statusLabel || STATUS_LABEL[n.status] || n.status;
-        const titleTxt = [tok, n.segmen, n.penyulang, n.lokasiGangguan].filter(Boolean).join(' — ');
-
-        // ✅ Create pin group dengan culling data
-        const pinGroup = new PIXI.Container();
-        pinGroup.x = x;
-        pinGroup.y = y;
-        pinGroup._pinData = { x, y, noteId: n.id, tok, label, titleTxt, note: n };
-
-        // Ring A (outer pulse)
-        const ringA = new PIXI.Graphics();
-        ringA.lineStyle(2, col, 0.65);
-        ringA.drawCircle(0, 0, R);
-        ringA.visible = false; // Hidden by default, shown when pulsing
-        pinGroup.addChild(ringA);
-        pinGroup._ringA = ringA;
-
-        // Ring B (delayed pulse)
-        const ringB = new PIXI.Graphics();
-        ringB.lineStyle(2, col, 0.65);
-        ringB.drawCircle(0, 0, R);
-        ringB.visible = false;
-        pinGroup.addChild(ringB);
-        pinGroup._ringB = ringB;
-
-        // Center dot
-        const dot = new PIXI.Graphics();
-        dot.beginFill(col);
-        dot.drawCircle(0, 0, R * 0.8);
-        dot.endFill();
-        dot.lineStyle(R * 0.22, 0xFFFFFF);
-        dot.drawCircle(0, 0, R * 0.8);
-        pinGroup.addChild(dot);
-
-        // Hit area untuk click
-        const hitArea = new PIXI.Graphics();
-        hitArea.beginFill(0x000000, 0.001); // Transparent hit area
-        hitArea.drawCircle(0, 0, R * 2);
-        hitArea.endFill();
-        hitArea.eventMode = 'static';
-        hitArea.cursor = 'pointer';
-
-        hitArea.on('click', (e) => {
-          e.stopPropagation();
-          showKodeNav(tok, n.id);
-          locateNoteByKode(n, tok);
-        });
-
-        hitArea.on('rightclick', (e) => {
-          e.stopPropagation();
-          const screenPos = pixiApp.renderer.screen.toScreen(e.global);
-          openNoteCtx(screenPos.x, screenPos.y, n);
-        });
-
-        hitArea.on('dblclick', (e) => {
-          e.stopPropagation();
-          openNoteEdit(x, y, 'note', n.id);
-        });
-
-        pinGroup.addChild(hitArea);
-
-        pinsContainer.addChild(pinGroup);
-        pixiPins.set(n.id + '|' + norm(tok), pinGroup);
-      });
-    });
-
-    if(miss.length) console.log('[PixiJS] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
-
-    // Initial culling
-    if(cullingEnabled) updateCulling();
-  }
-
-  /* =====================================================================
-     ✅ PULSE PINS (PixiJS ticker animation)
-     ===================================================================== */
-  function pulsePins(noteId, tok){
-    if(!svgLoaded) return;
-
-    let pins = Array.from(pixiPins.values());
-    if(noteId){
-      pins = pins.filter(p => p._pinData.noteId === String(noteId) &&
-        (!tok || norm(p._pinData.tok) === norm(tok)));
-    }
-
-    pins.forEach(pin => {
-      const { x, y } = pin._pinData;
-      const col = pin._pinData.note ? (STATUS_COLOR[pin._pinData.note.status] || '#e11d48') : '#e11d48';
-
-      // Create pulse animation
-      const pulse = {
-        startTime: performance.now(),
-        duration: 2000,
-        color: col,
-        x: x,
-        y: y
-      };
-
-      // Ring A
-      const ringA = new PIXI.Graphics();
-      ringA.x = x;
-      ringA.y = y;
-      pulseContainer.addChild(ringA);
-      pulse.ringA = ringA;
-
-      // Ring B
-      const ringB = new PIXI.Graphics();
-      ringB.x = x;
-      ringB.y = y;
-      pulseContainer.addChild(ringB);
-      pulse.ringB = ringB;
-
-      // Center dot
-      const dot = new PIXI.Graphics();
-      dot.x = x;
-      dot.y = y;
-      pulseContainer.addChild(dot);
-      pulse.dot = dot;
-
-      activePulses.push(pulse);
-    });
-  }
-
-  function showAllPins(){
-    if(!svgLoaded){ toast('Diagram belum dimuat'); return; }
-    const n = pixiPins.size;
-    if(!n){ toast('Tidak ada pulse marker untuk ditampilkan'); return; }
-    pulsePins();
-    toast(n + ' pulse marker ditampilkan');
-  }
-
-  function pulsePinsByTok(toks){
-    if(!svgLoaded || !toks || !toks.length) return;
-    const set = new Set(toks.map(norm));
-    const pins = Array.from(pixiPins.values()).filter(p => set.has(norm(p._pinData.tok)));
-
-    pins.forEach(pin => {
-      const { x, y } = pin._pinData;
-      const col = pin._pinData.note ? (STATUS_COLOR[pin._pinData.note.status] || '#e11d48') : '#e11d48';
-
-      const pulse = {
-        startTime: performance.now(),
-        duration: 2000,
-        color: col,
-        x: x,
-        y: y
-      };
-
-      const ringA = new PIXI.Graphics();
-      ringA.x = x; ringA.y = y;
-      pulseContainer.addChild(ringA);
-      pulse.ringA = ringA;
-
-      const ringB = new PIXI.Graphics();
-      ringB.x = x; ringB.y = y;
-      pulseContainer.addChild(ringB);
-      pulse.ringB = ringB;
-
-      const dot = new PIXI.Graphics();
-      dot.x = x; dot.y = y;
-      pulseContainer.addChild(dot);
-      pulse.dot = dot;
-
-      activePulses.push(pulse);
-    });
-  }
-
-  /* =====================================================================
-     ✅ LOCATE ELEMENT (PixiJS version)
-     ===================================================================== */
-  function locateElByPos(x, y, color){
-    if(!pixiViewport) return;
-
-    // Pan viewport to show position
-    const visibleBounds = pixiViewport.getVisibleBounds();
-    const centerX = visibleBounds.left + visibleBounds.width / 2;
-    const centerY = visibleBounds.top + visibleBounds.height / 2;
-
-    const dx = x - centerX;
-    const dy = y - centerY;
-
-    // Smooth pan
-    pixiViewport.animate({
-      position: { x: pixiViewport.x - dx, y: pixiViewport.y - dy },
-      time: 500,
-      ease: 'easeInOutCubic'
-    });
-
-    // Trigger pulse
-    const pulse = {
-      startTime: performance.now(),
-      duration: 2000,
-      color: color || '#ef4444',
-      x: x,
-      y: y
-    };
-
-    const ringA = new PIXI.Graphics();
-    ringA.x = x; ringA.y = y;
-    pulseContainer.addChild(ringA);
-    pulse.ringA = ringA;
-
-    const ringB = new PIXI.Graphics();
-    ringB.x = x; ringB.y = y;
-    pulseContainer.addChild(ringB);
-    pulse.ringB = ringB;
-
-    const dot = new PIXI.Graphics();
-    dot.x = x; dot.y = y;
-    pulseContainer.addChild(dot);
-    pulse.dot = dot;
-
-    activePulses.push(pulse);
-  }
-
-  /* =====================================================================
-     ✅ SEARCH IN SVG TEXT (PixiJS version)
-     ===================================================================== */
-  function findLabelElements(query){
-    const q = (query || '').toLowerCase().trim();
-    const nq = norm(q);
-    if(!nq) return [];
-
-    const tokens = q.split(/[^a-z0-9]+/).filter(Boolean);
-    const key = norm(tokens.filter(t => t.length > 1 || !STOP_WORDS.has(t)).join('')) || nq;
-    if(!key) return [];
-
-    const looksLikeKode = tokens.length === 1 && /^[a-z]{0,3}\d{1,4}[a-z]?$/i.test(tokens[0]);
-
-    const results = [];
-    sldTextIndex.forEach(item => {
-      let sc = 0;
-      if(looksLikeKode){
-        sc = scoreKodeMatch(item.text, tokens[0]);
-      } else {
-        if(item.norm === key || item.norm === nq) sc = 4;
-        else if(item.norm.startsWith(key) && key.length >= 2) sc = 3;
-        else if(key.length >= 2 && item.norm.includes(key)){
-          const idx = item.norm.indexOf(key);
-          const after = item.norm[idx + key.length] || '';
-          if(/[0-9]/.test(after)) sc = 0;
-          else sc = 2;
-        }
-        else if(item.norm.length >= 4 && key.includes(item.norm)) sc = 1;
-      }
-
-      if(sc > 0){
-        results.push({
-          x: item.x,
-          y: item.y,
-          label: item.text,
-          score: sc
-        });
-      }
-    });
-
-    results.sort((a, b) => b.score - a.score);
-    return results.slice(0, 30);
-  }
-
-  function searchSLD(){
-    clearTimeout(sldSearchT);
-    sldSearchT = setTimeout(doSearchSLD, 180);
-  }
-
-  function doSearchSLD(){
-    const q = document.getElementById('sldSearch').value.toLowerCase().trim();
-    const box = document.getElementById('sldSearchResults');
-    box.innerHTML = '';
-
-    if(!q) return;
-    if(!svgLoaded){
-      box.innerHTML = '<p class="text-xs text-slate-400 italic">Diagram belum dimuat.</p>';
-      return;
-    }
-
-    const found = findLabelElements(q);
-    if(!found.length){
-      box.innerHTML = '<p class="text-xs text-slate-400 italic">Tidak ditemukan di SVG.</p>' +
-        '<p class="text-[10px] text-slate-400 mt-1">Terindeks: ' + sldTextIndex.length + ' teks.</p>';
-      return;
-    }
-
-    box.insertAdjacentHTML('beforeend', '<p class="text-[10px] text-slate-400 px-1">' + found.length + ' hasil</p>');
-
-    const labelCount = {};
-    found.forEach(f => {
-      const k = norm(f.label);
-      labelCount[k] = (labelCount[k] || 0) + 1;
-    });
-
-    const labelSeen = {};
-    found.forEach(f => {
-      const k = norm(f.label);
-      labelSeen[k] = (labelSeen[k] || 0) + 1;
-      const multi = labelCount[k] > 1;
-      const disp = multi ? (f.label + '  ·  #' + labelSeen[k]) : f.label;
-
-      const el = document.createElement('button');
-      el.className = 'w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-[#14a2ba]/10 text-slate-700 truncate border border-transparent hover:border-[#14a2ba]/30 transition flex items-center gap-2';
-      el.innerHTML = `<span class="w-4 h-4 rounded bg-[#14a2ba]/10 text-[#14a2ba] font-bold text-[10px] inline-flex items-center justify-center shrink-0">T</span><span class="truncate">${esc(disp)}</span>`;
-      el.title = multi ? ('Lokasi ke-' + labelSeen[k] + ' dari ' + labelCount[k]) : f.label;
-
-      el.onclick = () => {
-        locateElByPos(f.x, f.y, '#14a2ba');
-      };
-
-      box.appendChild(el);
-    });
-  }
-
   /* ================= UTIL ================= */
   function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.add('hidden'),2600); }
   function num(v){ const n=parseFloat(String(v).replace(/[^0-9.-]/g,'')); return isNaN(n)?0:n; }
   function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
   function saveNotesLocal(){ localStorage.setItem('pln_sld_notes', JSON.stringify(notes)); }
+  function getSvg(){ return document.querySelector('#sldContent svg'); }
+  function getVP(svg){
+    if(!svg) return null;
+    return svg.querySelector('#sld-content') || svg.querySelector('g.viewport') || svg.querySelector('g') || svg;
+  }
   function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-  /* ===== Tahap status (sesuai legenda di sheet) ===== */
+  /* ===== Tahap status ===== */
   const STAGES = {
     1:{label:'Deteksi',group:'open'},
     2:{label:'Perizinan/Proses Berkas',group:'open'},
@@ -1120,7 +600,7 @@
         seenIds.add(n.id);
         const k=n.gardu||'UMUM'; (grouped[k]=grouped[k]||[]).push(n);
       });
-      if(dupIds.length) console.warn('[Notes] ID ganda dari spreadsheet (kolom NO tidak unik):', dupIds.join(', '), '- perbarui Kode.gs agar id = row_<nomor baris>');
+      if(dupIds.length) console.warn('[Notes] ID ganda dari spreadsheet:', dupIds.join(', '));
       notes = grouped;
       saveNotesLocal();
       if(st) st.textContent=''+rows.length+' catatan dimuat • '+new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
@@ -1242,15 +722,20 @@
     document.getElementById('tbl').innerHTML=`<div class="m-6 p-5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800"><div class="flex items-center gap-2 font-bold text-base mb-1">Gagal Memuat Data</div><p class="text-sm">${e.message}</p></div>`;
   }
 
-  /* ================= SLD: VIEW / ZOOM / SCROLL (PixiJS) ================= */
+  /* ================= SLD: VIEW / ZOOM / SCROLL ================= */
+  /* =====================================================================
+     ✅ PERBAIKAN KRITIS: openSLDModal() — SVG dimuat DULU, catatan menyusul
+     ===================================================================== */
   function openSLDModal(){
     document.getElementById('sldModal').classList.remove('hidden'); document.body.style.overflow='hidden';
     setActiveMenu(document.querySelector('a[href="#sld"]'));
-    renderNoteList();
+    // ✅ SVG dimuat dulu, catatan render SETELAH SVG siap (dengan try/catch)
     ensureSLDLoaded().then(()=>{
-      setTimeout(() => {
-        if(pixiViewport) pixiViewport.fitWorld();
-      }, 100);
+      setTimeout(fitSLD, 50);
+      try{ renderNoteList(); }catch(e){ console.error('[SLD] renderNoteList gagal:', e); }
+    }).catch(e=>{
+      console.error('[SLD] ensureSLDLoaded gagal:', e);
+      toast('Gagal memuat diagram SLD');
     });
   }
   function closeSLDModal(){
@@ -1258,39 +743,87 @@
     setMode(null);
   }
 
+  function afterFrames(n,fn){ if(n<=0){ fn(); return; } requestAnimationFrame(()=>afterFrames(n-1,fn)); }
+  function curScale(){
+    const s=panZoom.getSizes();
+    if(scaleK!=null) return scaleK*panZoom.getZoom();
+    return RZ_TOTAL===false ? s.realZoom*panZoom.getZoom() : s.realZoom;
+  }
+  function calibrateScale(){
+    try{
+      clampOn=false;
+      const z0=panZoom.getZoom(), a=panZoom.getSizes().realZoom;
+      panZoom.zoom(z0*1.25);
+      const b=panZoom.getSizes().realZoom;
+      panZoom.zoom(z0);
+      RZ_TOTAL = Math.abs(b/a-1.25) < 0.05;
+    }catch(e){ RZ_TOTAL=true; }
+  }
+  function calibrateProbe(){
+    if(!panZoom||!sldBounds) return false;
+    const svg=getSvg(), a=document.getElementById('sld-probe-tl'), b=document.getElementById('sld-probe-br');
+    if(!svg||!a||!b) return false;
+    const sr=svg.getBoundingClientRect(), ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
+    const Sx=(rb.left-ra.left)/sldBounds.w;
+    if(!(Sx>0)||!sr.width) return false;
+    scaleK=Sx/panZoom.getZoom();
+    const p=panZoom.getPan();
+    offX=(ra.left-sr.left)-p.x; offY=(ra.top-sr.top)-p.y;
+    try{ panZoom.setMinZoom(Math.max(0.01,(sr.width/sldBounds.w)/scaleK)); }catch(e){}
+    return true;
+  }
+  function sldMetrics(){
+    const s=panZoom.getSizes(), sc=curScale();
+    return { sc, W:s.width, H:s.height, cW:s.viewBox.width*sc, cH:s.viewBox.height*sc,
+             vx: scaleK!=null ? offX : s.viewBox.x*sc, vy: scaleK!=null ? offY : s.viewBox.y*sc };
+  }
+  function clampXY(x,y){
+    const m=sldMetrics();
+    const loX=Math.min(0,m.W-m.cW), hiX=Math.max(0,m.W-m.cW);
+    const loY=Math.min(0,m.H-m.cH), hiY=Math.max(0,m.H-m.cH);
+    const left=Math.min(hiX,Math.max(loX,x+m.vx));
+    const top =Math.min(hiY,Math.max(loY,y+m.vy));
+    return { x:left-m.vx, y:top-m.vy };
+  }
+  function clampPan(){
+    if(!panZoom) return;
+    const p=panZoom.getPan(), c=clampXY(p.x,p.y);
+    if(Math.abs(c.x-p.x)>0.5 || Math.abs(c.y-p.y)>0.5) panZoom.pan(c);
+  }
+  function realign(){
+    if(!panZoom) return;
+    const m=sldMetrics(), p=panZoom.getPan();
+    panZoom.pan({ x: m.cW>m.W ? -m.vx : p.x, y: m.cH>=m.H-1 ? -m.vy : p.y });
+    clampPan(); updateHScroll();
+  }
   function fitSLD(){
-    if(!pixiViewport) return;
-    pixiViewport.fitWorld();
+    if(!panZoom) return;
+    clampOn=false; scaleK=null; offX=0; offY=0;
+    panZoom.resize(); panZoom.fit(); panZoom.center();
+    const s0=panZoom.getSizes();
+    const z=(s0.height/s0.viewBox.height) * panZoom.getZoom() / curScale();
+    if(z>1.05) panZoom.zoom(z);
+    clampOn=true;
+    realign();
+    afterFrames(2,()=>{ if(calibrateProbe()) realign(); });
   }
-
-  function zoomSLD(factor){
-    if(!pixiViewport) return;
-    const currentZoom = pixiViewport.scale.x;
-    pixiViewport.setZoom(currentZoom * factor);
-  }
-
+  function zoomSLD(f){ if(!panZoom) return; panZoom.zoomBy(f); }
   function resetSLDView(){ fitSLD(); }
-  window.addEventListener('resize',()=>{ if(pixiApp && !document.getElementById('sldModal').classList.contains('hidden')){ pixiApp.renderer.resize(document.getElementById('sldCanvas').clientWidth, document.getElementById('sldCanvas').clientHeight); } });
+  window.addEventListener('resize',()=>{ if(panZoom && !document.getElementById('sldModal').classList.contains('hidden')){ fitSLD(); resizePulseCanvas(); } });
 
   function updateHScroll(){
-    const r=document.getElementById('sldHRange'); if(!r||!pixiViewport||hDragging) return;
-    const worldWidth = pixiViewport.worldWidth || 4000;
-    const screenWidth = pixiViewport.screenWidth || 800;
-    const maxScroll = Math.max(0, worldWidth - screenWidth);
-    if(maxScroll <= 1){ r.disabled=true; r.value=0; return; }
+    const r=document.getElementById('sldHRange'); if(!r||!panZoom||hDragging) return;
+    const m=sldMetrics(); const maxScroll=Math.max(0,m.cW-m.W);
+    if(maxScroll<=1){ r.disabled=true; r.value=0; return; }
     r.disabled=false;
-    const left = -pixiViewport.x;
-    r.value=Math.round(Math.min(1,Math.max(0,left/maxScroll))*10000);
+    const left=panZoom.getPan().x+m.vx;
+    r.value=Math.round(Math.min(1,Math.max(0,-left/maxScroll))*10000);
   }
-
   function setHScroll(f){
-    if(!pixiViewport) return;
-    const worldWidth = pixiViewport.worldWidth || 4000;
-    const screenWidth = pixiViewport.screenWidth || 800;
-    const maxScroll = Math.max(0, worldWidth - screenWidth);
-    if(maxScroll <= 0) return;
+    if(!panZoom) return;
+    const m=sldMetrics(); const maxScroll=Math.max(0,m.cW-m.W); if(maxScroll<=0) return;
     f=Math.min(1,Math.max(0,Number(f)||0));
-    pixiViewport.x = -f * maxScroll;
+    panZoom.pan({ x:-f*maxScroll-m.vx, y:panZoom.getPan().y });
   }
 
   function toggleWheelMode(){
@@ -1298,29 +831,242 @@
     document.getElementById('btnWheel').textContent = 'SCROLL: '+(wheelMode==='pan'?'GESER':'ZOOM');
     toast(wheelMode==='pan' ? 'Scroll = geser • Ctrl+Scroll = zoom' : 'Scroll = zoom • Ctrl+Scroll = geser');
   }
-
-  // ✅ PixiJS wheel handler
   document.getElementById('sldCanvas').addEventListener('wheel', e=>{
-    if(!pixiViewport) return;
+    if(!panZoom) return;
     e.preventDefault();
-    // pixi-viewport sudah handle wheel untuk zoom/pan
+    const svg=getSvg(); const sr=svg.getBoundingClientRect();
+    const mult = e.deltaMode===1 ? 32 : 1;
+    const dx=e.deltaX*mult, dy=e.deltaY*mult;
+    const doZoom = (wheelMode==='zoom') !== (e.ctrlKey||e.metaKey);
+    if(doZoom){
+      panZoom.zoomAtPointBy(Math.exp(-dy*0.0015), {x:e.clientX-sr.left, y:e.clientY-sr.top});
+    } else if(e.altKey){
+      panZoom.panBy({x:-dx, y:-dy});
+    } else {
+      const d = Math.abs(dx)>Math.abs(dy) ? dx : dy;
+      panZoom.panBy({x:-d*1.2, y:0});
+    }
   }, {passive:false});
 
-  function ensureVisible(x, y, force){
-    if(!pixiViewport) return;
-    const visibleBounds = pixiViewport.getVisibleBounds();
-    const outside = x < visibleBounds.left + 100 || x > visibleBounds.right - 100 ||
-                    y < visibleBounds.top + 100 || y > visibleBounds.bottom - 100;
-    if(force || outside){
-      pixiViewport.animate({
-        position: { x: x - visibleBounds.width/2, y: y - visibleBounds.height/2 },
-        time: 500,
-        ease: 'easeInOutCubic'
+  function ensureVisible(cx,cy,force){
+    const svg=getSvg(); if(!svg||!panZoom) return;
+    const sr=svg.getBoundingClientRect(); const W=sr.width, H=sr.height;
+    const x=cx-sr.left, y=cy-sr.top;
+    const outside = x<W*0.15 || x>W*0.85 || y<H*0.15 || y>H*0.85;
+    if(force || outside) panZoom.panBy({x:W/2-x, y:H/2-y});
+  }
+
+  /* =====================================================================
+     ✅ PULSE VIA CANVAS (bukan DOM div) — 60fps smooth
+     ===================================================================== */
+  const PULSE_DURATION_MS = 2000;
+
+  function pulseAtScreen(clientX, clientY, color){
+    const canvas = document.getElementById('sldCanvas');
+    if(!canvas) return;
+    if(!isFinite(clientX) || !isFinite(clientY)) return;
+    const cr = canvas.getBoundingClientRect();
+    const left = clientX - cr.left;
+    const top  = clientY - cr.top;
+    if(left < -20 || top < -20 || left > cr.width + 20 || top > cr.height + 20) return;
+    addPulse(left, top, color || '#ef4444', PULSE_DURATION_MS);
+  }
+
+  function pulseAt(svgX, svgY, color){
+    const svg = getSvg(); if(!svg || !isFinite(svgX) || !isFinite(svgY)) return;
+    try {
+      const pt = svg.createSVGPoint();
+      pt.x = svgX; pt.y = svgY;
+      const ctm = getVP(svg).getScreenCTM();
+      if(!ctm) return;
+      const p = pt.matrixTransform(ctm);
+      pulseAtScreen(p.x, p.y, color);
+    } catch(e){}
+  }
+
+  const PULSE_LEFT_FACTOR = 0.35;
+  const PULSE_LEFT_MIN_PX = 4;
+  const PULSE_LEFT_MAX_PX = 28;
+
+  function pulseScreenPointForEl(el){
+    if(!el) return null;
+    try {
+      const r = el.getBoundingClientRect();
+      if(!(r.width || r.height)) return null;
+      let pad = (r.height || 12) * PULSE_LEFT_FACTOR;
+      if(pad < PULSE_LEFT_MIN_PX) pad = PULSE_LEFT_MIN_PX;
+      if(pad > PULSE_LEFT_MAX_PX) pad = PULSE_LEFT_MAX_PX;
+      return { x: r.left - pad, y: r.top + r.height / 2 };
+    } catch(e){ return null; }
+  }
+
+  function placePulseOnEl(el, color){
+    try {
+      const pt = pulseScreenPointForEl(el);
+      if(pt){ pulseAtScreen(pt.x, pt.y, color); return; }
+      const r = el.getBoundingClientRect();
+      pulseAtScreen(r.left + r.width / 2, r.top + r.height / 2, color);
+    } catch(e){ console.warn('[SLD] pulse gagal', e); }
+  }
+
+  function locateEl(el, forceCenter, color){
+    if(!el || !panZoom) return;
+    try {
+      const r0 = el.getBoundingClientRect();
+      const cx = r0.left + (r0.width || 0) / 2;
+      const cy = r0.top + (r0.height || 0) / 2;
+      ensureVisible(cx, cy, forceCenter !== false);
+    } catch(e){ console.warn('[SLD] ensureVisible gagal', e); }
+    requestAnimationFrame(() => placePulseOnEl(el, color));
+  }
+
+  function locatePoint(x,y){
+    const svg=getSvg(); if(!svg||!panZoom) return;
+    if(!isFinite(x)||!isFinite(y)){ toast('Koordinat catatan tidak valid'); return; }
+    const pt=svg.createSVGPoint(); pt.x=x; pt.y=y;
+    const c=pt.matrixTransform(getVP(svg).getScreenCTM());
+    ensureVisible(c.x,c.y);
+    pulseAt(x,y);
+  }
+
+  const SLD_GAP_X = 0.03, SLD_GAP_Y = 0.12, SLD_MAX_DROP = 6;
+  function computeContentBounds(svg,wrap){
+    const tags=new Set(['path','line','polyline','polygon','rect','circle','ellipse','text','image','use']);
+    let inv=null; try{ inv=wrap.getCTM().inverse(); }catch(e){}
+    const pt=svg.createSVGPoint();
+    const boxes=[]; let total=0;
+    wrap.querySelectorAll('*').forEach(el=>{
+      const tag=el.tagName.toLowerCase();
+      if(!tags.has(tag)) return;
+      total++;
+      if(el.closest('defs,clipPath,mask,symbol,pattern,marker')) return;
+      let b; try{ b=el.getBBox(); }catch(e){ return; }
+      if(!(b.width>0||b.height>0)) return;
+      const cs=getComputedStyle(el);
+      if(cs.display==='none'||cs.visibility==='hidden'||parseFloat(cs.opacity)===0) return;
+      const hasFill=cs.fill!=='none' && parseFloat(cs.fillOpacity)!==0;
+      const hasStroke=cs.stroke!=='none' && parseFloat(cs.strokeWidth)>0 && parseFloat(cs.strokeOpacity)!==0;
+      if(tag!=='image' && tag!=='use' && !hasFill && !hasStroke) return;
+      const m=el.getCTM(); if(!m) return;
+      let x1=Infinity,y1=Infinity,x2=-Infinity,y2=-Infinity;
+      [[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].forEach(c=>{
+        pt.x=c[0]; pt.y=c[1];
+        let q=pt.matrixTransform(m); if(inv) q=q.matrixTransform(inv);
+        if(q.x<x1)x1=q.x; if(q.x>x2)x2=q.x; if(q.y<y1)y1=q.y; if(q.y>y2)y2=q.y;
       });
+      if(isFinite(x1)&&isFinite(y1)&&isFinite(x2)&&isFinite(y2)) boxes.push({x1,y1,x2,y2});
+    });
+    if(!boxes.length) return null;
+    const n=boxes.length;
+    const sortBy=f=>boxes.map(f).sort((a,b)=>a-b);
+    const x1s=sortBy(b=>b.x1), x2s=sortBy(b=>b.x2), y1s=sortBy(b=>b.y1), y2s=sortBy(b=>b.y2);
+    const spanX=x2s[n-1]-x1s[0], spanY=y2s[n-1]-y1s[0];
+    function edge(vals,span,gapFrac,fromStart){
+      let i=fromStart?0:vals.length-1, dropped=0;
+      while(dropped<SLD_MAX_DROP){
+        const nx=fromStart?i+1:i-1; if(nx<0||nx>=vals.length) break;
+        if(Math.abs(vals[nx]-vals[i])>gapFrac*span){ i=nx; dropped++; } else break;
+      }
+      return {v:vals[i],dropped};
     }
+    const eL=edge(x1s,spanX,SLD_GAP_X,true), eR=edge(x2s,spanX,SLD_GAP_X,false),
+          eT=edge(y1s,spanY,SLD_GAP_Y,true), eB=edge(y2s,spanY,SLD_GAP_Y,false);
+    const L=eL.v, R=eR.v, T=eT.v, B=eB.v;
+    if(!(R>L)||!(B>T)) return null;
+    return {x:L,y:T,w:R-L,h:B-T};
+  }
+
+  async function ensureSLDLoaded(){
+    if(svgLoaded) return;
+    if(svgPromise) return svgPromise;
+    svgPromise = (async () => {
+      const ph=document.getElementById('sldPlaceholder');
+      const ct=document.getElementById('sldContent');
+      const sub=document.getElementById('sldSubtitle');
+      ph.classList.add('hidden'); ct.classList.remove('hidden');
+      sub.textContent='Memuat diagram...';
+      let lastErr=null;
+      for(const url of SLD_CANDIDATES){
+        try{
+          let to;
+          const timeout=new Promise((_,rej)=>{ to=setTimeout(()=>rej(new Error('Timeout memuat '+url)),25000); });
+          let r;
+          try{ r=await Promise.race([fetch(url), timeout]); }
+          finally{ clearTimeout(to); }
+          if(r.status >= 400) throw new Error('HTTP '+r.status);
+          const svgText=await r.text();
+          const doc=new DOMParser().parseFromString(svgText,'image/svg+xml');
+          const svgEl = doc.querySelector('svg') ||
+                        (doc.documentElement && doc.documentElement.tagName.toLowerCase()==='svg'
+                          ? doc.documentElement : null);
+          if(!svgEl) throw new Error('Bukan SVG valid ('+url+')');
+          svgEl.removeAttribute('viewBox');
+          svgEl.setAttribute('width','100%');
+          svgEl.setAttribute('height','100%');
+          svgEl.setAttribute('preserveAspectRatio','xMidYMid meet');
+          ct.innerHTML=svgEl.outerHTML;
+          const svg=ct.querySelector('svg');
+          svg.style.display='block';
+          svg.style.width='100%';
+          svg.style.height='100%';
+          const NS='http://www.w3.org/2000/svg';
+          const wrap=document.createElementNS(NS,'g'); wrap.setAttribute('id','sld-content');
+          while(svg.firstChild) wrap.appendChild(svg.firstChild);
+          svg.appendChild(wrap);
+          let bd=computeContentBounds(svg,wrap);
+          if(!bd){ const bb=svg.getBBox(); bd={x:bb.x,y:bb.y,w:bb.width,h:bb.height}; }
+          const padX=Math.max(bd.w*0.0004,16), padY=Math.max(bd.h*0.01,12);
+          const bx=bd.x-padX, by=bd.y-padY, bw=bd.w+padX*2, bh=bd.h+padY*2;
+          wrap.setAttribute('transform',`translate(${-bx},${-by})`);
+          svg.setAttribute('viewBox',`0 0 ${bw} ${bh}`);
+          sldBounds={x:bx,y:by,w:bw,h:bh};
+          [['sld-probe-tl',bx,by],['sld-probe-br',bx+bw,by+bh]].forEach(a=>{
+            const rect=document.createElementNS(NS,'rect');
+            rect.setAttribute('id',a[0]); rect.setAttribute('x',a[1]); rect.setAttribute('y',a[2]);
+            rect.setAttribute('width','0.01'); rect.setAttribute('height','0.01');
+            rect.setAttribute('fill','none'); rect.setAttribute('stroke','none'); rect.setAttribute('pointer-events','none');
+            wrap.appendChild(rect);
+          });
+          sldPinR = Math.max(bh*0.02, 1);
+          sldIndex = null;
+          panZoom=svgPanZoom(svg,{
+            zoomEnabled:true,panEnabled:true,controlIconsEnabled:false,
+            dblClickZoomEnabled:false,mouseWheelZoomEnabled:false,
+            zoomScaleSensitivity:.3,minZoom:0.05,maxZoom:200,
+            fit:true,contain:false,center:true,
+            beforePan:(oldP,newP)=>{ if(!panZoom||!clampOn) return true; try{ return clampXY(newP.x,newP.y); }catch(e){ return true; } },
+            onPan:()=>updateHScroll(),
+            onZoom:()=>{ setTimeout(()=>{ if(clampOn) clampPan(); updateHScroll(); },0); }
+          });
+          calibrateScale();
+          svgLoaded=true;
+          setTimeout(fitSLD,0);
+          sub.textContent='Diagram siap • scroll/2 jari=geser, Ctrl+scroll=zoom, drag=geser';
+          // ✅ Init canvas pulse setelah SVG loaded
+          initPulseCanvas();
+          pullNotesFromCloud();
+          return;
+        }catch(e){ lastErr=e; }
+      }
+      ct.innerHTML=`<div class="h-full flex flex-col items-center justify-center text-center p-8 text-rose-500">
+        <svg class="w-16 h-16 mx-auto mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <p class="font-bold text-lg">SLD Gagal Dimuat</p>
+        <p class="text-sm mt-1">${lastErr?lastErr.message:'Tidak ada URL yang berhasil'}</p>
+      </div>`;
+      sub.textContent='Error memuat diagram';
+    })();
+    svgPromise.catch(()=>{}).finally(()=>{ if(!svgLoaded) svgPromise=null; });
+    return svgPromise;
   }
 
   /* ================= SLD: NOTES / PIN ================= */
+  function clientToSvg(clientX,clientY){
+    const svg=getSvg(); if(!svg) return null;
+    const pt=svg.createSVGPoint(); pt.x=clientX; pt.y=clientY;
+    const ctm=getVP(svg).getScreenCTM(); if(!ctm) return null;
+    const p=pt.matrixTransform(ctm.inverse()); return {x:p.x,y:p.y};
+  }
+
   function toggleMode(){ setMode(sldMode==='note'?null:'note'); }
   function setMode(m){
     sldMode=m;
@@ -1331,19 +1077,13 @@
   }
   function modeBtn(active){ return 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold border transition '+(active?'bg-[#14a2ba] text-white border-[#14a2ba]':'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'); }
 
-  // ✅ PixiJS click handler untuk add note
   document.getElementById('sldCanvas').addEventListener('click', e=>{
-    if(!sldMode || !pixiViewport) return;
+    if(!sldMode) return;
     if(!document.getElementById('noteEditModal').classList.contains('hidden')) return;
-
-    // Convert screen coordinates to world coordinates
-    const rect = e.currentTarget.getBoundingClientRect();
-    const screenX = e.clientX - rect.left;
-    const screenY = e.clientY - rect.top;
-    const worldPos = pixiViewport.toWorld(screenX, screenY);
-
+    const c=clientToSvg(e.clientX,e.clientY); if(!c) return;
+    const near = detectNearestKode(c.x, c.y);
     editingNoteId=null;
-    openNoteEdit(worldPos.x, worldPos.y, 'note', null, '');
+    openNoteEdit(c.x, c.y, 'note', null, near ? near.kode : '');
   });
 
   function getAllNotes(){
@@ -1416,38 +1156,249 @@
     return '#14a2ba';
   }
 
+  function posOfEl(el){
+    const svg=getSvg(); if(!svg||!el) return null;
+    try{
+      const bb=el.getBBox();
+      if(!(isFinite(bb.x)&&isFinite(bb.y)&&(bb.width>0||bb.height>0))) return null;
+      const vp=getVP(svg), m=el.getCTM(), vc=vp.getCTM(); if(!m||!vc) return null;
+      const inv=vc.inverse(), pt=svg.createSVGPoint();
+      const tr=(x,y)=>{ pt.x=x; pt.y=y; return pt.matrixTransform(m).matrixTransform(inv); };
+      const a=tr(bb.x,bb.y), b=tr(bb.x,bb.y+bb.height), mid=tr(bb.x,bb.y+bb.height/2);
+      const h=Math.abs(b.y-a.y)||bb.height;
+      const pad=Math.max(h*0.4,(sldPinR||9)*0.6,4);
+      return {x:mid.x-pad,y:mid.y};
+    }catch(e){ return null; }
+  }
   function resolveTokenPos(tok,n){
     const t=String(tok||'').trim(); if(!t) return null;
     if(/^gi$/i.test(t)){
       const nm=String(n.gardu||'').replace(/^GI\s*/i,'').trim();
       if(!nm||/^umum$/i.test(nm)) return null;
-      const found = findLabelElements(nm);
-      return found.length ? { x: found[0].x, y: found[0].y } : null;
+      const svg=getSvg(); const f=svg?findLabelElements(svg,nm):[];
+      return f.length?posOfEl(f[0].el):null;
     }
     return resolveKodePosition(t);
   }
-
   function resolveKodePosition(kode){
+    const svg = getSvg(); if(!svg || !kode) return null;
     const q = String(kode).trim();
     if(!q) return null;
-    const found = findLabelElements(q);
+    if(!sldIndex) sldIndex = buildSldIndex(svg);
+    const scored = [];
+    sldIndex.forEach(it => {
+      const sc = scoreKodeMatch(it.label, q);
+      if(sc > 0) scored.push({ el: it.el, label: it.label, type: it.type, score: sc });
+    });
+    const tp = { text: 0, title: 1, attr: 2 };
+    scored.sort((a,b) => b.score - a.score || (tp[a.type]||9) - (tp[b.type]||9) || a.label.length - b.label.length);
+    const found = [];
+    scored.forEach(r => {
+      if(found.some(d => labelsSameGardu(d.label, r.label))) return;
+      found.push(r);
+    });
     if(!found.length) return null;
     const best = found[0];
-    return { x: best.x, y: best.y, label: best.label };
+    const pp = posOfEl(best.el); if(pp) return { x: pp.x, y: pp.y, el: best.el, label: best.label };
+    try {
+      const r = best.el.getBoundingClientRect();
+      const c = clientToSvg(r.left - 10, r.top + r.height / 2);
+      if(c && isFinite(c.x) && isFinite(c.y)) return { x: c.x, y: c.y, el: best.el, label: best.label };
+    } catch(e){}
+    return { x: 0, y: 0, el: best.el, label: best.label };
   }
 
-  function detectNearestKode(worldX, worldY, maxDist){
-    if(!sldTextIndex.length) return null;
+  function detectNearestKode(svgX, svgY, maxDist){
+    const svg = getSvg(); if(!svg) return null;
+    if(!sldIndex) sldIndex = buildSldIndex(svg);
     let best = null, bestD = maxDist || 80;
     const tol = Math.max(bestD, (sldPinR || 9) * 12);
-
-    sldTextIndex.forEach(item => {
-      const d = Math.hypot(item.x - worldX, item.y - worldY);
-      if(d < bestD){ bestD = d; best = { kode: item.text.trim(), dist: d, x: item.x, y: item.y }; }
+    sldIndex.forEach(it => {
+      if(it.type !== 'text' && it.type !== 'title') return;
+      try {
+        const bb = it.el.getBBox();
+        const cx = bb.x + bb.width/2, cy = bb.y + bb.height/2;
+        const d = Math.hypot(cx - svgX, cy - svgY);
+        if(d < bestD){ bestD = d; best = { kode: it.label.trim(), dist: d, x: cx, y: cy, el: it.el }; }
+      } catch(e){}
     });
-
     if(best && best.dist <= tol) return best;
     return null;
+  }
+
+  function drawMarkers(){
+    document.querySelectorAll('.sld-pin').forEach(el=>el.remove());
+    const canvas=document.getElementById('sldCanvas');
+    if(canvas) canvas.querySelectorAll('.sld-pulse-overlay').forEach(el=>el.remove());
+    const svg=getSvg();
+    if(svg) svg.querySelectorAll('.sld-pulse,.sld-pin').forEach(el=>el.remove());
+    if(pinsHidden || !svg || !panZoom) return;
+    const vp=getVP(svg), R=sldPinR, NS='http://www.w3.org/2000/svg';
+    const used={}, miss=[], warned=new Set(); candCache={}; pinResolved={};
+    getAllNotes().forEach(n=>{
+      if(pinStatusFilter!=='all' && (n.status||'open')!==pinStatusFilter) return;
+      const rp=resolveNotePins(n);
+      pinEnds(n).forEach(tok=>{
+        const pos=rp.choice[tok];
+        const nc=(rp.cands[rp.ends.indexOf(tok)]||[]).length;
+        if(pos) pinResolved[n.id+'|'+norm(tok)]=pos;
+        if(nc>1 && !warned.has(tok)){ warned.add(tok); console.warn('[SLD] kode ganda di SVG: '+tok+' ('+nc+' lokasi). Dipilih yang terdekat dengan ujung lain segmen '+n.segmen+'. Cek: debugNote("'+n.segmen+'")'); }
+        if(!pos){ miss.push(tok); return; }
+        const key=Math.round(pos.x)+','+Math.round(pos.y);
+        const c=(used[key]=(used[key]||0)+1);
+        const x=pos.x+(c-1)*R*2.4, y=pos.y;
+        const col=STATUS_COLOR[n.status]||'#14a2ba';
+        const label=n.statusLabel||STATUS_LABEL[n.status]||n.status;
+        const titleTxt=[tok,n.segmen,n.penyulang,n.lokasiGangguan].filter(Boolean).join(' — ');
+        const g=document.createElementNS(NS,'g');
+        g.setAttribute('class','sld-pin');
+        g.setAttribute('data-id',n.id);
+        g.setAttribute('data-kode',tok);
+        g.setAttribute('transform','translate('+x+','+y+')');
+        const ring=(cls)=>'<circle class="ring '+cls+'" r="'+R+'" fill="'+col+'"/>';
+        g.innerHTML=ring('ring-a')+ring('ring-b')+
+          '<circle r="'+(R*0.8)+'" fill="'+col+'" stroke="#fff" stroke-width="'+(R*0.22)+'" style="cursor:pointer"/>'+
+          '<title>'+esc(titleTxt)+' ['+esc(label)+']</title>';
+        g.addEventListener('contextmenu',ev=>{ ev.preventDefault(); ev.stopPropagation(); openNoteCtx(ev.clientX,ev.clientY,n); });
+        g.addEventListener('click',ev=>{ ev.stopPropagation(); showKodeNav(tok,n.id); locateNoteByKode(n,tok); });
+        g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); openNoteEdit(x,y,'note',n.id); });
+        vp.appendChild(g);
+      });
+    });
+    if(miss.length) console.log('[SLD] kode tidak ditemukan di SVG:', [...new Set(miss)].join(', '));
+  }
+
+  let candCache={}, pinResolved={};
+  function candidatesForTok(tok, n){
+    const svg=getSvg(); if(!svg) return [];
+    const t=String(tok||'').trim(); if(!t) return [];
+    const ck=t.toUpperCase()+(/^gi$/i.test(t)?'@'+(n&&n.gardu||''):'');
+    if(candCache[ck]) return candCache[ck];
+    if(!sldIndex) sldIndex=buildSldIndex(svg);
+    let list=[];
+    if(/^gi$/i.test(t)){
+      const nm=String(n&&n.gardu||'').replace(/^GI\s*/i,'').trim();
+      if(nm && !/^umum$/i.test(nm)) findLabelElements(svg,nm).forEach(f=>list.push({el:f.el,label:f.label,type:f.type,score:f.score||50}));
+    } else {
+      sldIndex.forEach(it=>{ const sc=scoreKodeMatch(it.label,t); if(sc>0) list.push({el:it.el,label:it.label,type:it.type,score:sc}); });
+    }
+    if(list.length){
+      if(list.some(c=>c.score>=100)) list=list.filter(c=>c.score>=100);
+      else if(list.some(c=>c.score>=80)) list=list.filter(c=>c.score>=80);
+      if(list.some(c=>c.type==='text')) list=list.filter(c=>c.type==='text');
+    }
+    const tol=Math.max((sldPinR||9)*1.5,6), out=[];
+    list.forEach(c=>{
+      const pp=posOfEl(c.el); if(!pp) return;
+      if(out.some(o=>Math.hypot(o.x-pp.x,o.y-pp.y)<tol)) return;
+      out.push({x:pp.x,y:pp.y,el:c.el,label:c.label,type:c.type,score:c.score});
+    });
+    candCache[ck]=out;
+    return out;
+  }
+
+  function resolveNotePins(n){
+    const ends=segEnds(n);
+    const cands=ends.map(t=>candidatesForTok(t,n));
+    let pick=ends.map((t,i)=>cands[i][0]||null);
+    if(ends.length===2 && cands[0].length && cands[1].length && (cands[0].length>1 || cands[1].length>1)){
+      let best=Infinity;
+      cands[0].forEach(a=>cands[1].forEach(b=>{
+        const d=Math.hypot(a.x-b.x,a.y-b.y);
+        if(d<best){ best=d; pick=[a,b]; }
+      }));
+    }
+    const choice={}; ends.forEach((t,i)=>{ choice[t]=pick[i]; });
+    return {ends,cands,choice};
+  }
+
+  function clearDebug(){ document.querySelectorAll('.sld-debug').forEach(e=>e.remove()); }
+  function debugMark(items){
+    const svg=getSvg(); if(!svg) return;
+    clearDebug();
+    const vp=getVP(svg), NS='http://www.w3.org/2000/svg', R=sldPinR||9;
+    items.forEach((it,i)=>{
+      const c=document.createElementNS(NS,'circle');
+      c.setAttribute('class','sld-debug'); c.setAttribute('cx',it.x); c.setAttribute('cy',it.y); c.setAttribute('r',R*1.6);
+      c.setAttribute('fill','rgba(217,70,239,.15)'); c.setAttribute('stroke',it.chosen?'#16a34a':'#d946ef'); c.setAttribute('stroke-width',R*0.3);
+      c.setAttribute('pointer-events','none');
+      const tt=document.createElementNS(NS,'title'); tt.textContent='#'+(i+1)+' '+it.label+(it.chosen?' (DIPILIH)':''); c.appendChild(tt);
+      vp.appendChild(c);
+    });
+    setTimeout(clearDebug,10000);
+  }
+  function debugKode(kode){
+    const svg=getSvg();
+    if(!svg){ console.warn('[debugKode] SVG belum dimuat. Buka Single Line Diagram dulu.'); return; }
+    if(!sldIndex) sldIndex=buildSldIndex(svg);
+    const rows=[];
+    sldIndex.forEach(it=>{
+      const sc=scoreKodeMatch(it.label,kode); if(sc<=0) return;
+      const pp=posOfEl(it.el);
+      rows.push({skor:sc,tipe:it.type,label:it.label,tag:it.el.tagName,id:it.el.id||'',x:pp?Math.round(pp.x):null,y:pp?Math.round(pp.y):null});
+    });
+    console.group('[debugKode] "'+kode+'" : '+rows.length+' kecocokan di SVG');
+    console.table(rows);
+    const cands=candidatesForTok(kode,{gardu:''});
+    console.log('Setelah dipangkas (kandidat lokasi):',cands.length);
+    console.table(cands.map((c,i)=>({no:i+1,label:c.label,tipe:c.type,skor:c.score,x:Math.round(c.x),y:Math.round(c.y)})));
+    console.groupEnd();
+    debugMark(cands.map(c=>({x:c.x,y:c.y,label:c.label})));
+    return rows;
+  }
+  function debugNote(q){
+    let list=getAllNotes();
+    if(q!==undefined) list=list.filter(n=>String(n.no)===String(q)||String(n.id)===String(q)||String(n.segmen).toUpperCase()===String(q).toUpperCase());
+    if(!list.length){ console.warn('[debugNote] catatan tidak ditemukan'); return; }
+    candCache={};
+    const marks=[], summary=[];
+    list.forEach(n=>{
+      const rp=resolveNotePins(n);
+      rp.ends.forEach((t,i)=>{
+        const ch=rp.choice[t], c=rp.cands[i];
+        summary.push({no:n.no,segmen:n.segmen,ujung:t,dipin:!isSkippedTok(t),kandidat:c.length,dipilih:ch?ch.label+' ('+Math.round(ch.x)+','+Math.round(ch.y)+')':'TIDAK DITEMUKAN'});
+        if(q!==undefined){
+          console.group('[debugNote] '+n.segmen+' / ujung '+t);
+          console.table(c.map((x,k)=>({no:k+1,label:x.label,tipe:x.type,skor:x.score,x:Math.round(x.x),y:Math.round(x.y),dipilih:x===ch})));
+          console.groupEnd();
+          c.forEach(x=>marks.push({x:x.x,y:x.y,label:t+' : '+x.label,chosen:x===ch}));
+        }
+      });
+    });
+    console.table(summary);
+    if(marks.length) debugMark(marks);
+    return summary;
+  }
+
+  function pulsePins(noteId, tok){
+    const svg=getSvg(); if(!svg) return;
+    let pins=[...svg.querySelectorAll('.sld-pin')];
+    if(noteId) pins=pins.filter(p=>p.getAttribute('data-id')===String(noteId) && (!tok || norm(p.getAttribute('data-kode'))===norm(tok)));
+    pins.forEach(p=>p.classList.remove('pulsing'));
+    pins.forEach(p=>{ p.getBoundingClientRect(); });
+    pins.forEach(p=>{
+      p.classList.add('pulsing');
+      clearTimeout(p._pt);
+      p._pt=setTimeout(()=>p.classList.remove('pulsing'), 2000);
+    });
+  }
+
+  function showAllPins(){
+    const svg=getSvg();
+    if(!svg||!panZoom){ toast('Diagram belum dimuat'); return; }
+    const n=svg.querySelectorAll('.sld-pin').length;
+    if(!n){ toast('Tidak ada pulse marker untuk ditampilkan'); return; }
+    pulsePins();
+    toast(n+' pulse marker ditampilkan');
+  }
+
+  function pulsePinsByTok(toks){
+    const svg=getSvg(); if(!svg||!toks||!toks.length) return;
+    const set=new Set(toks.map(norm));
+    const pins=[...svg.querySelectorAll('.sld-pin')].filter(p=>set.has(norm(p.getAttribute('data-kode'))));
+    pins.forEach(p=>p.classList.remove('pulsing'));
+    pins.forEach(p=>{ p.getBoundingClientRect(); });
+    pins.forEach(p=>{ p.classList.add('pulsing'); clearTimeout(p._pt); p._pt=setTimeout(()=>p.classList.remove('pulsing'), 2000); });
   }
 
   function notesWithSameKode(kode){
@@ -1457,20 +1408,22 @@
   }
 
   function svgMatchesForKode(kode){
-    const found = findLabelElements(String(kode).trim());
+    const svg = getSvg(); if(!svg || !kode) return [];
+    const found = findLabelElements(svg, String(kode).trim());
     const tight = found.filter(m => {
       const sc = scoreKodeMatch(m.label, kode);
       return sc >= 100 || norm(m.label) === norm(kode);
     });
-    if(tight.length) return tight;
-    return found.filter(m => scoreKodeMatch(m.label, kode) >= 80);
+    if(tight.length) return tight.map(m => ({ el: m.el, label: m.label }));
+    return found.filter(m => scoreKodeMatch(m.label, kode) >= 80)
+      .map(m => ({ el: m.el, label: m.label }));
   }
 
-  function showSvgLabelNav(matches, focusMatch, codeLabel){
+  function showSvgLabelNav(matches, focusEl, codeLabel){
     if(!matches || !matches.length){ hideKodeNav(); return; }
     kodeNavList = matches;
     kodeNavCode = (codeLabel || matches[0].label || '').trim();
-    kodeNavIdx = Math.max(0, matches.findIndex(m => m === focusMatch));
+    kodeNavIdx = Math.max(0, matches.findIndex(m => m.el === focusEl));
     if(kodeNavIdx < 0) kodeNavIdx = 0;
     const bar = document.getElementById('kodeNavBar');
     if(bar) bar.classList.remove('hidden');
@@ -1482,18 +1435,23 @@
     let kode = String(tok||'').trim();
     if(!kode || isSkippedTok(kode)) kode = pinEnds(n)[0] || '';
     if(!kode){ toast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin di diagram'); return; }
-    if(!pixiViewport){ toast('Diagram belum siap'); return; }
-
+    if(!panZoom || !getSvg()){ toast('Diagram belum siap'); return; }
     try {
       const matches = svgMatchesForKode(kode);
+      const sel0 = pinResolved[n.id+'|'+norm(kode)];
+      if(!matches.length && sel0 && sel0.el) matches.push({ el: sel0.el, label: kode });
       if(matches.length){
         const col = STATUS_COLOR[n.status] || '#ef4444';
         let idx = 0;
-        if(norm(kodeNavCode) === norm(kode) && kodeNavList.length === matches.length){
+        if(sel0 && sel0.el){
+          idx = matches.findIndex(m => m.el === sel0.el);
+          if(idx < 0){ matches.unshift({ el: sel0.el, label: kode }); idx = 0; }
+        } else if(norm(kodeNavCode) === norm(kode) && kodeNavList.length === matches.length){
           idx = Math.min(kodeNavIdx, matches.length - 1);
         }
-        showSvgLabelNav(matches, matches[idx], kode);
-        locateElByPos(matches[idx].x, matches[idx].y, col);
+        showSvgLabelNav(matches, matches[idx].el, kode);
+        locateEl(matches[idx].el, true, col);
+        pulsePins(n.id);
         return;
       }
       toast('Kode "'+kode+'" tidak ditemukan sebagai teks di SVG.');
@@ -1508,12 +1466,12 @@
     if(!k){ hideKodeNav(); return; }
     const matches = svgMatchesForKode(k);
     if(matches.length){
-      showSvgLabelNav(matches, matches[0], k);
+      showSvgLabelNav(matches, matches[0].el, k);
       return;
     }
     const list = notesWithSameKode(k);
     if(!list.length){ hideKodeNav(); return; }
-    kodeNavList = list.map(n => ({ x: 0, y: 0, label: n.kode || k, note: n }));
+    kodeNavList = list.map(n => ({ el: null, label: n.kode || k, note: n }));
     kodeNavCode = k;
     kodeNavIdx = Math.max(0, list.findIndex(n => n.id === focusId));
     if(kodeNavIdx < 0) kodeNavIdx = 0;
@@ -1521,27 +1479,24 @@
     if(bar) bar.classList.remove('hidden');
     updateKodeNavUI();
   }
-
   function hideKodeNav(){
     const bar = document.getElementById('kodeNavBar');
     if(bar) bar.classList.add('hidden');
     kodeNavList = []; kodeNavIdx = 0; kodeNavCode = '';
   }
-
   function updateKodeNavUI(){
     const codeEl = document.getElementById('kodeNavCode');
     const infoEl = document.getElementById('kodeNavInfo');
     if(codeEl) codeEl.textContent = kodeNavCode || '—';
     if(infoEl) infoEl.textContent = (kodeNavIdx+1) + ' / ' + kodeNavList.length;
   }
-
   function navSameKode(dir){
     if(!kodeNavList.length) return;
     kodeNavIdx = (kodeNavIdx + dir + kodeNavList.length) % kodeNavList.length;
     updateKodeNavUI();
     const item = kodeNavList[kodeNavIdx];
-    if(item && item.x){
-      locateElByPos(item.x, item.y, colorForKode(kodeNavCode));
+    if(item && item.el){
+      locateEl(item.el, true, colorForKode(kodeNavCode));
       toast('Lokasi '+(kodeNavIdx+1)+' / '+kodeNavList.length+' · '+kodeNavCode);
     } else if(item && item.note){
       locateNoteByKode(item.note);
@@ -1557,7 +1512,6 @@
     ]);
   }
 
-  /* ================= FILTER PIN PER STATUS ================= */
   function setPinFilter(s){
     pinStatusFilter = s;
     const map={all:'pfAll', open:'pfOpen', progress:'pfProgress', done:'pfDone'};
@@ -1566,12 +1520,12 @@
       if(el) el.className = (k===s) ? chipOn : chipOff;
     });
     drawMarkers();
+    pulsePins();
     renderNoteList();
     const label={all:'semua status',open:'Gangguan / Baru',progress:'Dalam Pengerjaan',done:'Selesai / Normal'}[s]||s;
     toast('Filter catatan: '+label);
   }
 
-  /* ================= LIHAT CATATAN ================= */
   function toggleNotesPanel(){
     notesOpen=!notesOpen;
     document.getElementById('notesPanel').classList.toggle('hidden',!notesOpen);
@@ -1649,7 +1603,7 @@
       if(m){ e.stopPropagation(); const f=findNote(m.dataset.menu); if(f){ const r=m.getBoundingClientRect(); openNoteCtx(r.left,r.bottom,f.n); } return; }
       const it=e.target.closest('[data-note]'); if(!it) return;
       const f=findNote(it.dataset.note); if(!f) return;
-      if(!pixiViewport){ toast('Diagram belum dimuat'); return; }
+      if(!panZoom){ toast('Diagram belum dimuat'); return; }
       const keep = pinEnds(f.n);
       if(!keep.length){ toast('Gangguan ini hanya melibatkan GI/GH — tidak ada pin'); return; }
       showKodeNav(keep[0], f.n.id);
@@ -1760,7 +1714,6 @@
     closeNoteEdit();
   }
 
-  /* ================= EXPORT CATATAN ================= */
   function downloadBlob(content, filename, mime){
     const blob=new Blob([content],{type:mime});
     const url=URL.createObjectURL(blob);
@@ -1790,27 +1743,190 @@
     toast(''+rows.length+' catatan diexport ke JSON');
   }
 
+  function buildSldIndex(svg){
+    const idx=[];
+    const pushedByEl=new Map();
+    const push=(el,label,type)=>{
+      if(!el||!label) return;
+      const t=String(label).replace(/\s+/g,' ').trim();
+      if(!t) return;
+      const n=norm(t);
+      if(!n) return;
+      const key=type+'|'+n;
+      let s=pushedByEl.get(el);
+      if(!s){ s=new Set(); pushedByEl.set(el,s); }
+      if(s.has(key)) return;
+      s.add(key);
+      idx.push({el,label:t,type,n});
+    };
+    const SKIP_TAGS=new Set(['desc','title','defs','style','metadata','clippath','mask','pattern','symbol','marker']);
+    const walker=document.createTreeWalker(svg, NodeFilter.SHOW_TEXT, null);
+    let tn;
+    while((tn=walker.nextNode())){
+      const el=tn.parentElement;
+      if(!el) continue;
+      let skip=false, p=el;
+      while(p && p!==svg){
+        if(SKIP_TAGS.has(p.tagName.toLowerCase())){ skip=true; break; }
+        p=p.parentElement;
+      }
+      if(skip) continue;
+      if(el.closest && el.closest('.sld-pin,.sld-pulse')) continue;
+      const val=(tn.nodeValue||'').trim();
+      if(!val) continue;
+      const anchor = el.tagName.toLowerCase()==='tspan' ? el : (el.closest && el.closest('text')) || el;
+      push(anchor, val, 'text');
+      const pText = el.tagName.toLowerCase()==='tspan' ? el.closest('text') : (el.tagName.toLowerCase()==='text' ? el : null);
+      if(pText) push(pText, pText.textContent, 'text');
+    }
+    const textNorms=new Set(idx.filter(i=>i.type==='text').map(i=>i.n));
+    svg.querySelectorAll('*').forEach(el=>{
+      if(el.closest && (el.closest('.sld-pin')||el.closest('.sld-pulse'))) return;
+      const tag=el.tagName.toLowerCase();
+      if(tag==='title'||tag==='desc'){
+        const label=(el.textContent||'').replace(/\s+/g,' ').trim();
+        const n=norm(label);
+        if(n && el.parentElement && ![...textNorms].some(t=>t===n||t.includes(n)||n.includes(t)))
+          push(el.parentElement,label,'title');
+        return;
+      }
+      ['id','name','aria-label','data-name','inkscape:label','label'].forEach(a=>{
+        const v=el.getAttribute(a);
+        if(!v || /^(svg-pan-zoom|sld-|viewport)/i.test(v)) return;
+        const n=norm(v);
+        if(n && !textNorms.has(n)) push(el,v.trim(),'attr');
+      });
+    });
+    return idx;
+  }
+
+  function labelsSameGardu(a, b){
+    const na = norm(a), nb = norm(b);
+    if(!na || !nb) return false;
+    if(na === nb) return true;
+    if(na.includes(nb) || nb.includes(na)) return true;
+    const ta = new Set(na.match(/[a-z0-9]+/g)||[]);
+    const tb = new Set(nb.match(/[a-z0-9]+/g)||[]);
+    if(!ta.size || !tb.size) return false;
+    let inter = 0;
+    ta.forEach(t => { if(tb.has(t)) inter++; });
+    const union = ta.size + tb.size - inter;
+    return inter >= 2 && inter / union >= 0.6;
+  }
+
+  function findLabelElements(svg, query){
+    const q=(query||'').toLowerCase().trim();
+    const nq=norm(q);
+    if(!nq) return [];
+    const tokens=q.split(/[^a-z0-9]+/).filter(Boolean);
+    const key=norm(tokens.filter(t => t.length > 1 || !STOP_WORDS.has(t)).join('')) || nq;
+    if(!key) return [];
+    if(!sldIndex) sldIndex=buildSldIndex(svg);
+    const looksLikeKode = tokens.length === 1 && /^[a-z]{0,3}\d{1,4}[a-z]?$/i.test(tokens[0]);
+    const scoreOf = (it) => {
+      if(looksLikeKode) return scoreKodeMatch(it.label, tokens[0]);
+      const nt = it.n;
+      if(nt === key || nt === nq) return 4;
+      if(nt.startsWith(key) && key.length >= 2) return 3;
+      if(key.length >= 2 && nt.includes(key)){
+        const idx = nt.indexOf(key);
+        const after = nt[idx + key.length] || '';
+        if(/[0-9]/.test(after)) return 0;
+        return 2;
+      }
+      if(nt.length >= 4 && key.includes(nt)) return 1;
+      return 0;
+    };
+    const results=[]; const seenEl=new Set();
+    sldIndex.forEach(it=>{
+      const sc=scoreOf(it); if(!sc) return;
+      if(seenEl.has(it.el)) return; seenEl.add(it.el);
+      results.push({el:it.el,label:it.label,type:it.type,score:sc});
+    });
+    const tp={text:0,title:1,attr:2};
+    results.sort((a,b)=> b.score-a.score || (tp[a.type]-tp[b.type]) || a.label.length-b.label.length);
+    const sameVisual=(a,b)=>{
+      if(a.el===b.el) return true;
+      if(a.el.contains && (a.el.contains(b.el)||b.el.contains(a.el))) return true;
+      if(a.type!=='text'||b.type!=='text') return true;
+      return false;
+    };
+    const deduped = [];
+    results.forEach(r => {
+      const dup = deduped.find(d => labelsSameGardu(d.label, r.label) && sameVisual(d, r));
+      if(dup){
+        if((tp[r.type] < tp[dup.type]) || (r.score > dup.score && tp[r.type] <= tp[dup.type])){
+          Object.assign(dup, r);
+        }
+        return;
+      }
+      deduped.push(r);
+    });
+    return deduped.slice(0,30);
+  }
+
+  function searchSLD(){ clearTimeout(sldSearchT); sldSearchT=setTimeout(doSearchSLD,180); }
+  function doSearchSLD(){
+    const q=document.getElementById('sldSearch').value.toLowerCase().trim();
+    const box=document.getElementById('sldSearchResults');
+    box.innerHTML='';
+    if(!q) return;
+    const svg=getSvg();
+    if(!svg||!panZoom){ box.innerHTML='<p class="text-xs text-slate-400 italic">Diagram belum dimuat.</p>'; return; }
+    const found=findLabelElements(svg,q);
+    if(!found.length){
+      const nText=svg.querySelectorAll('text').length, nIdx=sldIndex?sldIndex.length:0;
+      box.innerHTML='<p class="text-xs text-slate-400 italic">Tidak ditemukan di SVG.</p>'+
+        '<p class="text-[10px] text-slate-400 mt-1">Terindeks: '+nText+' elemen teks, '+nIdx+' label.</p>';
+      return;
+    }
+    box.insertAdjacentHTML('beforeend','<p class="text-[10px] text-slate-400 px-1">'+found.length+' hasil</p>');
+    const labelCount = {};
+    found.forEach(f => {
+      const k = norm(f.label);
+      labelCount[k] = (labelCount[k] || 0) + 1;
+    });
+    const labelSeen = {};
+    found.forEach(f=>{
+      const k = norm(f.label);
+      labelSeen[k] = (labelSeen[k] || 0) + 1;
+      const multi = labelCount[k] > 1;
+      const disp = multi ? (f.label + '  ·  #' + labelSeen[k]) : f.label;
+      const el=document.createElement('button');
+      el.className='w-full text-left text-xs px-2.5 py-1.5 rounded-lg hover:bg-[#14a2ba]/10 text-slate-700 truncate border border-transparent hover:border-[#14a2ba]/30 transition flex items-center gap-2';
+      const badge={text:'T',title:'i',attr:'#',layer:'L'}[f.type]||'?';
+      el.innerHTML=`<span class="w-4 h-4 rounded bg-[#14a2ba]/10 text-[#14a2ba] font-bold text-[10px] inline-flex items-center justify-center shrink-0">${badge}</span><span class="truncate"></span>`;
+      el.lastChild.textContent=disp;
+      el.title = multi ? ('Lokasi ke-'+labelSeen[k]+' dari '+labelCount[k]) : f.label;
+      el.onclick=()=>{
+        const same = found.filter(x => norm(x.label) === k);
+        showSvgLabelNav(same.map(x => ({ el: x.el, label: x.label })), f.el, f.label);
+        locateEl(f.el, true, colorForKode(f.label));
+      };
+      box.appendChild(el);
+    });
+  }
+
   async function jumpToSLD(loc){
     openSLDModal();
     await ensureSLDLoaded();
+    renderNoteList();
     setTimeout(()=>{
-      if(!svgLoaded){ toast('Diagram belum dimuat'); return; }
-      const found=findLabelElements(String(loc||''));
-      if(found.length){ locateElByPos(found[0].x, found[0].y, '#14a2ba'); toast('Menampilkan '+loc); }
+      const svg=getSvg(); if(!svg||!panZoom) return;
+      const found=findLabelElements(svg,String(loc||''));
+      if(found.length){ locateEl(found[0].el); toast('Menampilkan '+loc); }
       else toast('Elemen "'+loc+'" tak ditemukan di SLD');
     }, 500);
   }
 
-  /* ================= NAV & INIT ================= */
   function setActiveMenu(el){ document.querySelectorAll('.nav-link').forEach(l=>{ l.classList.remove('bg-white/20','text-white'); l.classList.add('text-white/85'); }); el.classList.add('bg-white/20','text-white'); el.classList.remove('text-white/85'); if(innerWidth<768) document.getElementById('sidebar').classList.add('-translate-x-full'); }
   document.getElementById('mobileMenuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('-translate-x-full'));
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'){ closeCtx(); if(!document.getElementById('noteEditModal').classList.contains('hidden')) closeNoteEdit(); else if(!document.getElementById('sldModal').classList.contains('hidden')) closeSLDModal(); return; }
-    if((e.key==='ArrowLeft'||e.key==='ArrowRight') && pixiViewport && !document.getElementById('sldModal').classList.contains('hidden')){
+    if((e.key==='ArrowLeft'||e.key==='ArrowRight') && panZoom && !document.getElementById('sldModal').classList.contains('hidden')){
       const tg=(e.target.tagName||'').toUpperCase();
       if(tg==='INPUT'||tg==='SELECT'||tg==='TEXTAREA') return;
-      e.preventDefault();
-      pixiViewport.moveRight(e.key==='ArrowLeft'?-120:120);
+      e.preventDefault(); panZoom.panBy({x:e.key==='ArrowLeft'?120:-120,y:0});
     }
   });
   document.addEventListener('DOMContentLoaded',()=>{ fetchData(); });
