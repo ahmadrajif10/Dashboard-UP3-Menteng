@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Denah Lokasi Gardu - PLN UP2D Menteng</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -671,7 +669,6 @@
 <div id="toast" class="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 /* ================= KONFIG ================= */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
@@ -758,12 +755,18 @@ let noteFilter='all';
 let _epIndex=null;
 let _searchT=null;
 let _flyT=null;
-let _colorCache = new Map();   // ✅ Cache colorForGI() O(1)
+let _colorCache = new Map();
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
 
 /* =====================================================================
-   Helper token GI/GH (tidak boleh diberi pulse marker)
+   ✅ PROGRESSIVE LOADING STATE
    ===================================================================== */
+let distRenderQueue = [];      // Queue marker yang belum dirender
+let distRenderIndex = 0;       // Index saat ini
+const DIST_CHUNK_SIZE = 300;   // 300 marker per frame (balance speed vs smooth)
+let distRenderRAF = null;      // requestAnimationFrame ID
+let distRenderComplete = false;
+
 function isSkippedTok(tok){
   const t=String(tok||'').trim().toUpperCase();
   return t==='GI' || t==='GH' || /^GH\d/.test(t) || /^GI\d/.test(t);
@@ -836,10 +839,10 @@ function setSearchMode(mode){
   currentSearch=''; input.value=''; closeSuggest();
   clearTimeout(_searchT); clearTimeout(_flyT);
   if(mode==='gardu'){
-    hint.textContent='Mode Gardu: ketik kode/nama gardu, gardu yang cocok tampil meski lapisan peta dimatikan. Kabel SKTM tetap normal.';
+    hint.textContent='Mode Gardu: ketik kode/nama gardu, gardu yang cocok tampil meski lapisan peta dimatikan.';
     input.placeholder='Ketik nama/kode gardu, mis. SETIA BUDI, KN21...';
   } else {
-    hint.textContent='Mode Kabel: ketik kode gardu (mis. KN21), kabel SKTM beserta 2 gardu ujungnya akan muncul di posisi ASLI (tanpa duplikasi).';
+    hint.textContent='Mode Kabel: ketik kode gardu (mis. KN21), kabel SKTM beserta 2 gardu ujungnya akan muncul di posisi ASLI.';
     input.placeholder='Ketik kode gardu, mis. KN21, GH80, PLAZA...';
   }
   renderMarkers();
@@ -854,7 +857,7 @@ function setMapStyle(key){
   if(currentOverlayLayer){ map.removeLayer(currentOverlayLayer); currentOverlayLayer=null; }
   const cfg=STYLES[key]; tileErrors=0;
   currentTileLayer=L.tileLayer(cfg.url,{attribution:cfg.attr,maxZoom:cfg.max||19,subdomains:cfg.subdomains||'abc'}).addTo(map);
-  currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile gagal dimuat. Coba ganti "Jenis Peta" atau muat ulang halaman.',6000); });
+  currentTileLayer.on('tileerror',()=>{ tileErrors++; if(tileErrors===6) showToast('Beberapa tile gagal dimuat.',6000); });
   if(cfg.overlay) currentOverlayLayer=L.tileLayer(cfg.overlay,{attribution:'',maxZoom:cfg.max||19,opacity:0.92}).addTo(map);
   applyStyleClass(key); currentStyleKey=key;
   const sel=document.getElementById('tileSelector'); if(sel) sel.value=key;
@@ -874,8 +877,8 @@ function normGI(r){
   let lat=validLat(pick(o,['latitude','lat','y'])), lng=validLng(pick(o,['longitude','lng','lon','x']));
   if(lat==null||lng==null){ const a=validLat(pick(o,['x'])), b=validLng(pick(o,['y'])); if(a!=null&&b!=null){lat=a;lng=b;} }
   if(lat==null||lng==null) return null;
-  const nama=String(pick(o,['nama','name','nama gardu induk','gardu induk','gi','nama gi','nama_gi','nama_gardu_induk'])||'').trim();
-  const kode=String(pick(o,['kode','kode gi','kode gardu induk','kode_gi','kode_gardu_induk','id'])||'').trim();
+  const nama=String(pick(o,['nama','name','nama gardu induk','gardu induk','gi','nama gi'])||'').trim();
+  const kode=String(pick(o,['kode','kode gi','id'])||'').trim();
   if(!nama&&!kode) return null;
   return { kode:kode||nama, nama:nama||kode, lat, lng,
     kapasitas:String(pick(o,['kapasitas (mva)','kapasitas','mva','daya'])||'').trim(),
@@ -890,7 +893,7 @@ function normGH(r){
   if(lat==null||lng==null){ const a=validLat(pick(o,['x'])), b=validLng(pick(o,['y'])); if(a!=null&&b!=null){lat=a;lng=b;} }
   if(lat==null||lng==null) return null;
   const nama=String(pick(o,['nama','name','nama gardu hubung','gardu hubung','gh','nama gh'])||'').trim();
-  const kode=String(pick(o,['kode','kode gh','kode gardu hubung','kode_gh','id'])||'').trim();
+  const kode=String(pick(o,['kode','kode gh','id'])||'').trim();
   if(!nama&&!kode) return null;
   return { kode:kode||nama, nama:nama||kode, lat, lng,
     gi:String(pick(o,['gardu induk','gi','gardu_induk'])||'').trim(),
@@ -903,15 +906,13 @@ function normGH(r){
     kawasan:String(pick(o,['kawasan','area','wilayah'])||'').trim() };
 }
 
-/* =====================================================================
-   ✅ BARU: parse GeoJSON Gardu Distribusi
-   ===================================================================== */
 function normDistFromGeoJSON(f){
   if(!f) return null;
   const g=f.geometry;
   if(!g || g.type!=='Point' || !Array.isArray(g.coordinates)) return null;
   let lng=g.coordinates[0], lat=g.coordinates[1];
   if(!isFinite(lng)||!isFinite(lat)) return null;
+  if(Math.abs(lat)<90 && Math.abs(lng)>90){ const t=lat; lat=lng; lng=t; }
   const p=f.properties||{};
   const o=lower(p);
   const name=String(pick(o,['name','nama','kode gardu','kode_gardu','kode'])||'').trim();
@@ -964,14 +965,12 @@ function normNote(r){
     if(tglRaw){ const d=parseIdDate(tglRaw); if(d) ts=d; }
   }
   if(!ts&&o['tanggal']){ const d=Date.parse(o['tanggal']); if(isFinite(d)) ts=d; }
-
   const segRaw=String(o['segmen']||o['segmenkabel']||'').trim();
   let segA='', segB='';
   if(segRaw){
     const parts=segRaw.split(/\s*[-–—\/]\s*/).filter(Boolean);
     segA=parts[0]||''; segB=parts.slice(1).join('-')||'';
   }
-
   const statusRaw=String(o['status']||o['statuslabel']||o['statusraw']||'').trim();
   let status=normStatus(statusRaw);
   let statusLabel='';
@@ -986,16 +985,12 @@ function normNote(r){
   else if(/✖|❌|🔀|🔁|🔂/.test(statusRaw) || /^9\b/.test(statusRaw) || /normal|selesai|siaga/i.test(statusRaw)) statusLabel='Penormalan ex.Siaga 1';
   else if(statusRaw) statusLabel=statusRaw;
   else statusLabel=STATUS[status]?STATUS[status].label:status;
-
   let kategori=String(o['kategori']||'').toUpperCase().trim();
   if(!kategori || !/NON\s*REKON/.test(kategori)) kategori='REKON';
-
   const no=String(o['no']||o['nomor']||o['id']||'').trim();
-
   return {
     id:no || ('row_'+Math.random().toString(36).slice(2,8)),
-    no,
-    kategori,
+    no, kategori,
     kode:String(o['kode gardu']||o['kode']||segA||'').trim(),
     gardu:String(o['gardu induk']||o['gardu']||'').trim() || 'UMUM',
     hubung:String(o['gardu hubung']||o['garduhubung']||o['hubung']||'').trim(),
@@ -1092,7 +1087,6 @@ function resolveEndpoint(token){
   const raw=String(token).trim();
   if(!raw) return null;
   const norm=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-
   if(_epIndex){
     let hit=_epIndex.get(raw.toUpperCase()) || _epIndex.get(norm(raw));
     if(hit) return hit;
@@ -1105,7 +1099,6 @@ function resolveEndpoint(token){
       if(hit) return hit;
     }
   }
-
   if(raw.length>=6){
     const U=raw.toUpperCase();
     for(const d of distData){
@@ -1126,10 +1119,6 @@ function rebuildGIColorMap(){
   const sorted=Array.from(keys).sort();
   sorted.forEach((k,i)=>{ giColorMap[k]=GI_COLORS[i%GI_COLORS.length]; });
 }
-
-/* =====================================================================
-   ✅ colorForGI() dengan CACHE O(1) — hindari 1752× regex
-   ===================================================================== */
 function colorForGI(giName){
   const k=giKey(giName); if(!k) return '#0284c7';
   if(_colorCache.has(k)) return _colorCache.get(k);
@@ -1141,7 +1130,6 @@ function colorForGI(giName){
   _colorCache.set(k, col);
   return col;
 }
-
 function matchGI(n){
   const k=giKey(n.gardu); if(!k||k==='umum') return null;
   let g=garduData.find(x=>giKey(x.nama)===k||giKey(x.kode)===k);
@@ -1209,7 +1197,7 @@ function selectBW(layer){ clearBW(); activeBW=layer; layer.setStyle(bwStyleActiv
 function clearBW(){ if(activeBW){ activeBW.setStyle(bwStyle()); if(activeBW._path) activeBW._path.classList.remove('bw-train'); activeBW=null; } }
 
 /* =====================================================================
-   Kabel Gangguan dari Catatan (pulse marker + kabel)
+   Kabel Gangguan dari Catatan
    ===================================================================== */
 function endpointIcon(p){
   if(p.kind==='Gardu Hubung') return createGHIcon(true);
@@ -1242,7 +1230,6 @@ function renderSktmFromNotes(){
   if(!sktmFromNotesLayer) return;
   sktmFromNotesLayer.clearLayers();
   if(!showSktmFromNotes) return;
-
   const filtered=notesData.filter(n=>{
     if(!n.segmenA || !n.segmenB) return false;
     if(isSkippedTok(n.segmenA) || isSkippedTok(n.segmenB)) return false;
@@ -1250,11 +1237,9 @@ function renderSktmFromNotes(){
     if(currentFilter!=='all' && n.status!==currentFilter) return false;
     return true;
   });
-
   filtered.forEach(n=>{
     const p1=resolveEndpoint(n.segmenA), p2=resolveEndpoint(n.segmenB);
     if(!p1 || !p2) return;
-
     const col=(STATUS[n.status]||STATUS.open).color;
     const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{
       color:col, weight:3, opacity:.85, dashArray:'10 6', className:'sktm-flow', interactive:true,
@@ -1263,24 +1248,18 @@ function renderSktmFromNotes(){
     line.bindTooltip(esc(n.segmen)+' • '+esc(n.penyulang||''),{sticky:true,direction:'center'});
     line.bindPopup(noteSktmPopup(n,p1,p2),{className:'custom-popup',maxWidth:340});
     sktmFromNotesLayer.addLayer(line);
-
     const m1=L.marker([p1.lat,p1.lng],{icon:endpointIcon(p1),zIndexOffset:200});
     m1.bindTooltip(esc(p1.label),{direction:'top',offset:[0,-10]});
     sktmFromNotesLayer.addLayer(m1);
-
     const m2=L.marker([p2.lat,p2.lng],{icon:endpointIcon(p2),zIndexOffset:200});
     m2.bindTooltip(esc(p2.label),{direction:'top',offset:[0,-10]});
     sktmFromNotesLayer.addLayer(m2);
   });
-
   const btn=document.getElementById('btnSktmNotes');
   if(btn){ const badge=btn.querySelector('.count-badge'); if(badge) badge.textContent=filtered.length; }
   const cb=document.getElementById('countSktmNotes'); if(cb) cb.textContent=filtered.length;
 }
 
-/* =====================================================================
-   makeEndpointMarker — ukuran KONSISTEN 16×16px
-   ===================================================================== */
 function makeEndpointMarker(p){
   const SIZE = 16;
   let html, color;
@@ -1311,9 +1290,6 @@ function visibleBaseKeys(){
   return s;
 }
 
-/* =====================================================================
-   ✅ renderSKTM() — default OFF, canvas renderer saat ON
-   ===================================================================== */
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
@@ -1347,7 +1323,6 @@ function renderSKTM(){
   sktmData.forEach(s => {
     const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
     if(!p1 || !p2){ unresolved++; return; }
-
     if(activeQuery){
       const hay = s.code + ' ' + s.a + ' ' + s.b;
       if(!searchRegex.test(hay)) return;
@@ -1389,7 +1364,89 @@ function sktmPopup(s,p1,p2){
 }
 
 /* =====================================================================
-   LOAD DATA — First Paint Strategy: GI+notes dulu → GD → SKTM deferred
+   ✅ PROGRESSIVE RENDERING untuk Gardu Distribusi
+   Render 300 marker per frame, UI tetap responsif
+   ===================================================================== */
+function startProgressiveDistRender(){
+  if(distRenderRAF){ cancelAnimationFrame(distRenderRAF); distRenderRAF = null; }
+  distRenderIndex = 0;
+  distRenderComplete = false;
+  distLayer.clearLayers();
+  
+  // Siapkan queue marker (hanya yang sesuai filter)
+  distRenderQueue = [];
+  distData.forEach(d => {
+    if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
+    distRenderQueue.push(d);
+  });
+  
+  const total = distRenderQueue.length;
+  setProgress(`Merender gardu distribusi... 0/${total}`);
+  
+  function renderChunk(){
+    const end = Math.min(distRenderIndex + DIST_CHUNK_SIZE, distRenderQueue.length);
+    const canvasRenderer = L.canvas({ padding: 0.5 });
+    
+    for(let i = distRenderIndex; i < end; i++){
+      const d = distRenderQueue[i];
+      const col = colorForGI(d.gi);
+      
+      // ✅ CircleMarker dengan Canvas renderer (sangat ringan!)
+      const marker = L.circleMarker([d.lat, d.lng], {
+        radius: 5,
+        fillColor: col,
+        color: '#fff',
+        weight: 1,
+        opacity: 1,
+        fillOpacity: 0.9,
+        renderer: canvasRenderer
+      });
+      
+      marker._distData = d; // Simpan data untuk popup/tooltip
+      marker.bindTooltip(d.name, {
+        direction: 'top',
+        offset: [0, -6],
+        className: 'dist-tooltip'
+      });
+      marker.bindPopup(createDistPopup(d), {
+        className: 'custom-popup',
+        maxWidth: 320
+      });
+      
+      distLayer.addLayer(marker);
+    }
+    
+    distRenderIndex = end;
+    const pct = Math.round((distRenderIndex / total) * 100);
+    setProgress(`Merender gardu distribusi... ${distRenderIndex}/${total} (${pct}%)`);
+    
+    if(distRenderIndex < total){
+      distRenderRAF = requestAnimationFrame(renderChunk);
+    } else {
+      distRenderComplete = true;
+      setProgress('Gardu distribusi selesai!');
+      document.getElementById('countDist').textContent = showDist ? distRenderQueue.length+'/'+distData.length : distData.length;
+      
+      // ✅ Setelah GD selesai, mulai SKTM (500ms delay)
+      setTimeout(()=>{
+        safe(renderSKTM,'renderSKTM');
+        setProgress('Memuat kabel SKTM...');
+      }, 500);
+      
+      // ✅ Setelah SKTM, mulai BW (1000ms delay)
+      setTimeout(()=>{
+        loadBatasWilayah();
+        setProgress('Memuat batas wilayah...');
+      }, 1500);
+    }
+  }
+  
+  // Mulai render chunk pertama
+  renderChunk();
+}
+
+/* =====================================================================
+   LOAD DATA — First Paint Strategy
    ===================================================================== */
 async function loadData(){
   setProgress('Menghubungi server data...');
@@ -1443,7 +1500,7 @@ async function loadData(){
   populateGarduFilter();
   populateNoteGarduDatalist();
 
-  // ✅ First paint: GI + notes dulu (cepat)
+  // ✅ First paint: GI + GH + notes dulu (cepat, jumlah kecil)
   const safe=(fn,name)=>{ try{ fn(); }catch(e){ console.error('[render] '+name+' gagal:', e); } };
   safe(renderMarkers,'renderMarkers');
   safe(renderNoteList,'renderNoteList');
@@ -1451,13 +1508,10 @@ async function loadData(){
 
   document.getElementById('loading').style.display='none';
 
-  // ✅ Deferred: GD cluster + SKTM (tidak blocking UI)
+  // ✅ Progressive render GD (300/frame, UI tetap responsif)
   setTimeout(()=>{
-    safe(renderSKTM,'renderSKTM');
-    safe(renderSktmFromNotes,'renderSktmFromNotes');
+    startProgressiveDistRender();
   }, 100);
-
-  loadBatasWilayah();
 
   if(notesData.length){
     notePanelOpen=true;
@@ -1467,7 +1521,7 @@ async function loadData(){
   const msgs=[];
   if(giSource==='sheet') msgs.push(garduData.length+' Gardu Induk');
   if(ghData.length) msgs.push(ghData.length+' Gardu Hubung');
-  if(distData.length) msgs.push(distData.length+' Gardu Distribusi (GeoJSON)');
+  if(distData.length) msgs.push(distData.length+' Gardu Distribusi (progressive)');
   if(sktmData.length) msgs.push(sktmData.length+' Kabel SKTM');
   if(notesData.length) msgs.push(notesData.length+' Catatan Gangguan');
   if(msgs.length) showToast(msgs.join(' • '),4000);
@@ -1573,10 +1627,11 @@ function addGarduToFocus(marker){
 }
 
 /* =====================================================================
-   ✅ renderMarkers() — GD pakai cluster, GI/GH/notes pakai cluster
+   ✅ renderMarkers() — GD TIDAK dirender di sini (sudah di progressive)
    ===================================================================== */
 function renderMarkers(){
-  garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
+  garduLayer.clearLayers(); notesLayer.clearLayers(); ghLayer.clearLayers();
+  // ✅ distLayer TIDAK di-clear di sini karena progressive render
   if(garduFocusLayer) garduFocusLayer.clearLayers();
   const q = currentSearch.trim();
   const base = baseNotes();
@@ -1622,25 +1677,8 @@ function renderMarkers(){
     });
   }
 
-  let distShown = 0; const distPts = [];
-  if(!sktmQueryActive){
-    distData.forEach(d => {
-      if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
-      const hay = [d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
-      const match = filterGardu(hay);
-      if(!match) return;
-      const m = L.marker([d.lat,d.lng], {icon:createDistIcon(d.gi), zIndexOffset:50});
-      m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
-      m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
-      if(activeGarduQuery){
-        addGarduToFocus(m);
-      } else if(showDist){
-        distLayer.addLayer(m); distShown++;
-      }
-      distPts.push([d.lat, d.lng]);
-    });
-  }
-  document.getElementById('countDist').textContent = sktmQueryActive ? distData.length : (showDist ? distShown+'/'+distData.length : distData.length);
+  // ✅ GD count update (tampilkan total, bukan yang sudah dirender)
+  document.getElementById('countDist').textContent = sktmQueryActive ? distData.length : (showDist ? distData.length : distData.length);
 
   let ghShown = 0; const ghPts = [];
   if(!sktmQueryActive){
@@ -1676,7 +1714,7 @@ function renderMarkers(){
   updateNotice(unplaced);
 
   if(activeGarduQuery){
-    const allPts = [...garduPts, ...distPts, ...ghPts];
+    const allPts = [...garduPts, ...ghPts];
     if(allPts.length){
       const bounds = L.latLngBounds(allPts);
       const pad = allPts.length === 1 ? 120 : 80;
@@ -1692,7 +1730,16 @@ function addNoteMarker(n,lat,lng,dx,dy){
   notesLayer.addLayer(m);
 }
 function toggleLayer(layer){
-  if(layer==='dist'){ showDist=!showDist; document.getElementById('btnDist').classList.toggle('active',showDist); }
+  if(layer==='dist'){ 
+    showDist=!showDist; 
+    document.getElementById('btnDist').classList.toggle('active',showDist);
+    // ✅ Toggle visibility distLayer
+    if(showDist){
+      if(!distLayer._map) distLayer.addTo(map);
+    } else {
+      if(distLayer._map) map.removeLayer(distLayer);
+    }
+  }
   else if(layer==='gh'){ showGH=!showGH; document.getElementById('btnGH').classList.toggle('active',showGH); }
   else if(layer==='sktm'){
     showSKTM=!showSKTM; const b=document.getElementById('btnSKTM'); if(b) b.classList.toggle('active',showSKTM);
@@ -1741,7 +1788,14 @@ function setCategoryFilter(c){
   renderNoteList();
 }
 function applyFilters(){
-  currentGarduFilter=document.getElementById('garduFilter').value; renderMarkers(); renderSKTM(); renderSktmFromNotes();
+  currentGarduFilter=document.getElementById('garduFilter').value; 
+  renderMarkers(); 
+  renderSKTM(); 
+  renderSktmFromNotes();
+  // ✅ Re-render progressive GD dengan filter baru
+  if(distRenderComplete){
+    startProgressiveDistRender();
+  }
   if(currentGarduFilter&&map){
     const g=garduData.find(x=>giKey(x.nama)===giKey(currentGarduFilter)||giKey(x.kode)===giKey(currentGarduFilter)||x.nama===currentGarduFilter||x.kode===currentGarduFilter);
     if(g&&isFinite(g.lat)&&isFinite(g.lng)){ map.flyTo([g.lat,g.lng],Math.max(map.getZoom(),15),{animate:true,duration:0.9}); return; }
@@ -1757,6 +1811,10 @@ function resetFilters(){
   document.querySelectorAll('.status-btn[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
   document.querySelectorAll('.note-filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.noteFilter==='all'));
   renderMarkers(); renderSKTM(); renderSktmFromNotes(); renderNoteList(); fitToData();
+  // ✅ Re-render GD
+  if(distRenderComplete){
+    startProgressiveDistRender();
+  }
 }
 function populateGarduFilter(){
   const sel=document.getElementById('garduFilter');
@@ -1786,7 +1844,6 @@ function buildSuggestPool(){
   };
   garduData.forEach((g,i)=>{ const sub='Gardu Induk'+(g.kode&&g.kode!==g.nama?' • '+g.kode:''); add('GI','gi'+i,g.nama,sub); add('GI','gi'+i,g.kode,sub); });
   ghData.forEach((g,i)=>{ const sub='Gardu Hubung'+(g.kode&&g.kode!==g.nama?' • '+g.kode:'')+(g.gi?' • GI '+g.gi:''); add('GH','gh'+i,g.nama,sub); add('GH','gh'+i,g.kode,sub); });
-  // ✅ Cache colorForGI() — hindari 1752× regex
   distData.forEach((d,i)=>{
     const col = colorForGI(d.gi);
     add('GD','gd'+i,d.name,'Gardu Distribusi'+(d.gi?' • GI '+d.gi:''),col);
@@ -1977,7 +2034,8 @@ function locateNoteOnMap(id){
   setTimeout(()=>{
     pts.forEach(([lat,lng])=>{
       const pulse=L.circleMarker([lat,lng],{
-        radius:12,color:'#e11d48',fillColor:'#e11d48',fillOpacity:.6,weight:3
+        radius:12,color:'#e11d48',fillColor:'#e11d48',fillOpacity:.6,weight:3,
+        renderer: L.canvas()
       }).addTo(map);
       setTimeout(()=>map.removeLayer(pulse),2500);
     });
@@ -2081,10 +2139,14 @@ function exportNotesJSON(){
 /* ================= INIT ================= */
 window.addEventListener('DOMContentLoaded',()=>{
   hydrateIcons(); setProgress('Membuka peta...');
+  // ✅ preferCanvas: true untuk semua layer
   map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false, preferCanvas: true});
   L.control.zoom({position:'topright'}).addTo(map);
 
-  // ✅ BARU: semua layer gardu pakai MarkerClusterGroup dengan chunked loading
+  // ✅ Gardu Distribusi: L.layerGroup biasa (TANPA cluster), pakai Canvas renderer
+  distLayer=L.layerGroup();
+  
+  // GH & GI tetap cluster (jumlah kecil)
   const clusterOpts = {
     maxClusterRadius: 55,
     disableClusteringAtZoom: 17,
@@ -2094,9 +2156,6 @@ window.addEventListener('DOMContentLoaded',()=>{
     animate: false,
     animateAddingMarkers: false,
     removeOutsideVisibleBounds: true,
-    chunkedLoading: true,
-    chunkInterval: 200,
-    chunkDelay: 50,
     iconCreateFunction: function(cluster){
       const count = cluster.getChildCount();
       let sizeClass = 'small';
@@ -2111,8 +2170,6 @@ window.addEventListener('DOMContentLoaded',()=>{
       });
     }
   };
-
-  distLayer=L.markerClusterGroup(clusterOpts);
   ghLayer=L.markerClusterGroup(clusterOpts);
   garduLayer=L.markerClusterGroup(clusterOpts);
   notesLayer=L.markerClusterGroup(clusterOpts);
@@ -2145,7 +2202,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     showToast('Gagal memuat data: '+(e.message||e),6000);
   });
 
-  /* ===== Dock kanan-bawah: kumpulkan legenda, panel catatan & tombolnya ===== */
+  /* ===== Dock kanan-bawah ===== */
   (function setupRightDock(){
     const $ = id => document.getElementById(id);
     const dock = document.createElement('div');
