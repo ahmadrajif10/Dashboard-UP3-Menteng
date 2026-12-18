@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Denah Lokasi Gardu - PLN UP2D Menteng</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- ✅ BARU: Leaflet.markercluster CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -48,6 +51,23 @@
     body.no-pulse-gi .gi-wrap::after{ display:none !important; }
     body.no-pulse-gh .gh-wrap::after{ display:none !important; }
     body.no-pulse-note .note-wrap::after{ display:none !important; }
+
+    /* ===== Custom Cluster Icon (mirip Google My Maps) ===== */
+    .marker-cluster-small{background:rgba(20,162,186,.25)}
+    .marker-cluster-small div{background:#14a2ba;color:#fff}
+    .marker-cluster-medium{background:rgba(245,158,11,.3)}
+    .marker-cluster-medium div{background:#f59e0b;color:#fff}
+    .marker-cluster-large{background:rgba(225,29,72,.35)}
+    .marker-cluster-large div{background:#e11d48;color:#fff}
+    .marker-cluster div{
+      font-family:'Inter',sans-serif;
+      font-weight:700;
+      font-size:13px;
+      border-radius:50%;
+      display:flex;align-items:center;justify-content:center;
+      box-shadow:0 2px 6px rgba(0,0,0,.25);
+      border:2px solid #fff;
+    }
 
     .header{position:absolute;top:0;left:0;right:0;z-index:1000;
       background:linear-gradient(135deg,#14a2ba 0%,#0f869b 100%);color:#fff;
@@ -667,7 +687,9 @@
 <div id="map"></div>
 <div id="toast" class="toast"></div>
 
+<!-- ✅ BARU: Leaflet.markercluster JS -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 /* ================= KONFIG ================= */
 const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxKbVV48zV6WHarxKVIHbzw3AYamseY5i6gk2O2uRINQpn8hwpVK7w3lFeQR0wBBE1y/exec?action=';
@@ -675,7 +697,6 @@ const BW_GEOJSON_CANDIDATES = [
   './geojson/Batas_Wilayah_Menteng.geojson',
   'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Batas_Wilayah_Menteng.geojson'
 ];
-// ✅ BARU: kandidat file GeoJSON Gardu Distribusi
 const GD_GEOJSON_CANDIDATES = [
   './geojson/Gardu_Distribusi.geojson',
   'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Gardu_Distribusi.geojson'
@@ -755,6 +776,35 @@ let _epIndex=null;
 let _searchT=null;
 let _flyT=null;
 const isMobile=()=>window.matchMedia('(max-width:768px)').matches;
+
+/* =====================================================================
+   ✅ BARU: Helper untuk Marker Cluster (mirip Google My Maps)
+   ===================================================================== */
+function createClusterGroup(opts={}){
+  return L.markerClusterGroup({
+    maxClusterRadius: opts.maxClusterRadius || 60,    // radius cluster dalam pixel
+    disableClusteringAtZoom: opts.disableClusteringAtZoom || 17,  // di zoom ≥17, tidak cluster
+    spiderfyOnMaxZoom: opts.spiderfyOnMaxZoom !== false,          // spiderfy saat zoom max
+    showCoverageOnHover: false,                                    // tidak tampilkan coverage saat hover
+    zoomToBoundsOnClick: true,                                     // zoom ke bounds saat klik cluster
+    animate: true,                                                 // animasi smooth
+    animateAddingMarkers: true,                                    // animasi saat tambah marker
+    spiderfyDistanceMultiplier: 1.5,                               // jarak spiderfy
+    iconCreateFunction: function(cluster){
+      const count = cluster.getChildCount();
+      let sizeClass = 'small';
+      if(count >= 100) sizeClass = 'large';
+      else if(count >= 10) sizeClass = 'medium';
+      return L.divIcon({
+        html: '<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;background:' +
+              (sizeClass==='large'?'#e11d48':sizeClass==='medium'?'#f59e0b':'#14a2ba') +
+              ';border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)">' + count + '</div>',
+        className: 'marker-cluster-' + sizeClass,
+        iconSize: L.point(40, 40)
+      });
+    }
+  });
+}
 
 /* =====================================================================
    Helper token GI/GH (tidak boleh diberi pulse marker)
@@ -899,22 +949,19 @@ function normGH(r){
 }
 
 /* =====================================================================
-   ✅ BARU: parse 1 feature GeoJSON Gardu Distribusi → object distData
-   Struktur output sama persis dengan normDist() dari spreadsheet
+   ✅ BARU: parse GeoJSON Gardu Distribusi
    ===================================================================== */
 function normDistFromGeoJSON(f){
   if(!f) return null;
   const g=f.geometry;
   if(!g || g.type!=='Point' || !Array.isArray(g.coordinates)) return null;
-  // coordinates = [lng, lat] atau [lng, lat, z]
   let lng=g.coordinates[0], lat=g.coordinates[1];
   if(!isFinite(lng)||!isFinite(lat)) return null;
+  if(Math.abs(lat)<90 && Math.abs(lng)>90){ const t=lat; lat=lng; lng=t; }
   const p=f.properties||{};
-  // Baca properti dengan fallback nama key (case-insensitive)
   const o=lower(p);
   const name=String(pick(o,['name','nama','kode gardu','kode_gardu','kode'])||'').trim();
   if(!name) return null;
-  // Koordinat: prioritas dari properties X/Y, fallback dari geometry
   let latP=validLat(pick(o,['y','latitude','lat'])), lngP=validLng(pick(o,['x','longitude','lng','lon']));
   if(latP!=null && lngP!=null){ lat=latP; lng=lngP; }
   return {
@@ -932,9 +979,6 @@ function normDistFromGeoJSON(f){
   };
 }
 
-/* =====================================================================
-   ✅ BARU: fetch GeoJSON Gardu Distribusi dari file lokal / GitHub
-   ===================================================================== */
 async function fetchGarduDistribusiGeoJSON(){
   let lastErr=null;
   for(const url of GD_GEOJSON_CANDIDATES){
@@ -1250,8 +1294,10 @@ function renderSktmFromNotes(){
     if(!p1 || !p2) return;
 
     const col=(STATUS[n.status]||STATUS.open).color;
+    // ✅ Canvas renderer untuk polyline
     const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{
-      color:col, weight:3, opacity:.85, dashArray:'10 6', className:'sktm-flow', interactive:true
+      color:col, weight:3, opacity:.85, dashArray:'10 6', className:'sktm-flow', interactive:true,
+      renderer: L.canvas()
     });
     line.bindTooltip(esc(n.segmen)+' • '+esc(n.penyulang||''),{sticky:true,direction:'center'});
     line.bindPopup(noteSktmPopup(n,p1,p2),{className:'custom-popup',maxWidth:340});
@@ -1272,7 +1318,7 @@ function renderSktmFromNotes(){
 }
 
 /* =====================================================================
-   makeEndpointMarker — ukuran KONSISTEN 16×16px untuk semua jenis
+   makeEndpointMarker — ukuran KONSISTEN 16×16px
    ===================================================================== */
 function makeEndpointMarker(p){
   const SIZE = 16;
@@ -1305,7 +1351,7 @@ function visibleBaseKeys(){
 }
 
 /* =====================================================================
-   renderSKTM() — endpoint digambar TANPA cek visibleBaseKeys saat query aktif
+   ✅ renderSKTM() — pakai Canvas renderer untuk polyline
    ===================================================================== */
 function renderSKTM(){
   if(!sktmLayer) return;
@@ -1344,7 +1390,8 @@ function renderSKTM(){
     if(activeQuery){
       const hay = s.code + ' ' + s.a + ' ' + s.b;
       if(!searchRegex.test(hay)) return;
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true});
+      // ✅ Canvas renderer
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true, renderer: L.canvas()});
       line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
       line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
       sktmFocusLayer.addLayer(line);
@@ -1352,7 +1399,8 @@ function renderSKTM(){
       drawn++;
       drawnPts.push([p1.lat, p1.lng],[p2.lat, p2.lng]);
     } else if(showSKTM){
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true});
+      // ✅ Canvas renderer
+      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true, renderer: L.canvas()});
       line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
       line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
       sktmLayer.addLayer(line);
@@ -1382,7 +1430,7 @@ function sktmPopup(s,p1,p2){
 }
 
 /* =====================================================================
-   ✅ LOAD DATA — Gardu Distribusi dari GeoJSON (bukan spreadsheet)
+   LOAD DATA — Gardu Distribusi dari GeoJSON
    ===================================================================== */
 async function loadData(){
   setProgress('Menghubungi server data...');
@@ -1394,7 +1442,6 @@ async function loadData(){
     fetchJson(APPS_SCRIPT_URL+'sktm')
   ]);
 
-  // ✅ Gardu Distribusi dari GeoJSON lokal
   setProgress('Memuat gardu distribusi (GeoJSON)...');
   try{
     distData = await fetchGarduDistribusiGeoJSON();
@@ -1561,6 +1608,9 @@ function addGarduToFocus(marker){
   garduFocusLayer.addLayer(marker);
 }
 
+/* =====================================================================
+   ✅ renderMarkers() — pakai cluster untuk gardu normal
+   ===================================================================== */
 function renderMarkers(){
   garduLayer.clearLayers(); notesLayer.clearLayers(); distLayer.clearLayers(); ghLayer.clearLayers();
   if(garduFocusLayer) garduFocusLayer.clearLayers();
@@ -2065,15 +2115,26 @@ window.addEventListener('DOMContentLoaded',()=>{
   hydrateIcons(); setProgress('Membuka peta...');
   map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false});
   L.control.zoom({position:'topright'}).addTo(map);
-  distLayer=L.layerGroup().addTo(map);
-  ghLayer=L.layerGroup().addTo(map);
+
+  // ✅ BARU: semua layer gardu pakai MarkerClusterGroup
+  distLayer=createClusterGroup();
+  ghLayer=createClusterGroup();
+  garduLayer=createClusterGroup();
+  notesLayer=createClusterGroup();
+
+  // Layer kabel & focus tetap layerGroup biasa (tidak perlu cluster)
   sktmLayer=L.layerGroup().addTo(map);
   sktmFocusLayer=L.layerGroup().addTo(map);
-  garduFocusLayer=L.layerGroup().addTo(map);
   sktmFromNotesLayer=L.layerGroup().addTo(map);
   bwLayer=L.layerGroup();
-  garduLayer=L.layerGroup().addTo(map);
-  notesLayer=L.layerGroup().addTo(map);
+  garduFocusLayer=L.layerGroup().addTo(map);
+
+  // Tambahkan cluster layer ke peta
+  distLayer.addTo(map);
+  ghLayer.addTo(map);
+  garduLayer.addTo(map);
+  notesLayer.addTo(map);
+
   const saved=localStorage.getItem('denah_style');
   setMapStyle(STYLES[saved]?saved:'google');
   applyTheme(localStorage.getItem('denah_theme')==='dark');
@@ -2091,7 +2152,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     showToast('Gagal memuat data: '+(e.message||e),6000);
   });
 
-  /* ===== Dock kanan-bawah: kumpulkan legenda, panel catatan & tombolnya ===== */
+  /* ===== Dock kanan-bawah ===== */
   (function setupRightDock(){
     const $ = id => document.getElementById(id);
     const dock = document.createElement('div');
