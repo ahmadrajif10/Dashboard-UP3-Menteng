@@ -683,6 +683,15 @@ const GD_GEOJSON_CANDIDATES = [
   './geojson/Gardu_Distribusi.geojson',
   'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/Gardu_Distribusi.geojson'
 ];
+const SKTM_GEOJSON_CANDIDATES = [
+  './geojson/SKTM_001.geojson',
+  './geojson/SKTM_002.geojson',
+  './geojson/SKTM_003.geojson',
+  'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/SKTM_001.geojson',
+  'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/SKTM_002.geojson',
+  'https://raw.githubusercontent.com/ahmadrajif10/Dashboard-UP3-Menteng/main/geojson/SKTM_003.geojson'
+];
+const SKTM_MAX_INTERACTIVE = 100;
 const DEFAULT_CENTER = [-6.1944, 106.8229], DEFAULT_ZOOM = 13;
 const ESRI_ATTR = 'Citra &copy; Esri, Maxar, Earthstar Geographics';
 const STYLES = {
@@ -741,7 +750,7 @@ function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,
 /* ================= STATE ================= */
 let map,currentTileLayer,currentOverlayLayer,currentStyleKey='google',isDark=false,sidebarOpen=true,tileErrors=0;
 let garduData=[],notesData=[],distData=[],ghData=[],sktmData=[];
-let distLayer,notesLayer,garduLayer,ghLayer,bwLayer,sktmLayer;
+let distLayer,notesLayer,garduLayer,ghLayer,bwLayer,sktmLayer,sktmCanvasLayer;
 let sktmFocusLayer;
 let garduFocusLayer;
 let sktmFromNotesLayer;
@@ -1037,8 +1046,132 @@ function normSKTM(r){
   let desc='';
   Object.keys(o).forEach(k=>{ const v=String(o[k]||'').trim(); if(v && v!==code && /deskripsi|<br>/i.test(v)) desc=v.replace(/<br\s*\/?>/gi,' ').replace(/deskripsi\s*:\s*/i,'').trim(); });
   const src=String(r._sumber || o['_sumber'] || '').trim();
-  return { code, a, b, desc, src };
+  return { code, a, b, desc, src, coords:null };
 }
+
+function sktmFromGeoJSON(gj){
+  const features = Array.isArray(gj) ? gj
+    : (gj && gj.type === 'FeatureCollection' ? (gj.features||[])
+    : (gj && gj.type === 'Feature' ? [gj] : []));
+  const out = [];
+  features.forEach(function(f,i){
+    if(!f) return;
+    const g = f.geometry || {};
+    const p = f.properties || {};
+    const name = String(p.name || p.Name || p.NAMA || p.title || p.kode || ('SKTM '+(i+1))).trim();
+    let desc = String(p.description || p.Description || p.deskripsi || '');
+    desc = desc.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,' ').trim();
+    let a = String(p.a || p.from || p.ujung_a || p.endpoint_a || '').trim();
+    let b = String(p.b || p.to || p.ujung_b || p.endpoint_b || '').trim();
+    if((!a || !b) && /^sktm\b/i.test(name)){
+      const toks = name.trim().split(/\s+/);
+      if(toks.length >= 3){ a = a || toks[1]; b = b || toks[2]; }
+    }
+    let coords = null;
+    if(g.type === 'LineString' && Array.isArray(g.coordinates) && g.coordinates.length >= 2){
+      coords = g.coordinates.map(function(c){ return [Number(c[1]), Number(c[0])]; })
+        .filter(function(ll){ return isFinite(ll[0]) && isFinite(ll[1]); });
+      if(coords.length < 2) coords = null;
+    } else if(g.type === 'MultiLineString' && Array.isArray(g.coordinates)){
+      const flat = [];
+      g.coordinates.forEach(function(line){
+        (line||[]).forEach(function(c){ flat.push([Number(c[1]), Number(c[0])]); });
+      });
+      coords = flat.filter(function(ll){ return isFinite(ll[0]) && isFinite(ll[1]); });
+      if(coords.length < 2) coords = null;
+    }
+    if(!coords && !a && !b) return;
+    out.push({ code: name, a: a, b: b, desc: desc, src: 'geojson', coords: coords });
+  });
+  return out;
+}
+
+async function fetchSKTMGeoJSON(){
+  const seen = new Set();
+  const merged = [];
+  let anyOk = false;
+  for(let i=0;i<SKTM_GEOJSON_CANDIDATES.length;i++){
+    const url = SKTM_GEOJSON_CANDIDATES[i];
+    try{
+      const r = await fetch(url, { cache: 'force-cache' });
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const gj = await r.json();
+      const rows = sktmFromGeoJSON(gj);
+      if(rows.length){
+        anyOk = true;
+        rows.forEach(function(row){
+          const key = (row.code||'')+'|'+(row.a||'')+'|'+(row.b||'')+'|'+(row.coords?row.coords.length:0);
+          if(seen.has(key)) return;
+          seen.add(key);
+          merged.push(row);
+        });
+        console.info('[SKTM] loaded', rows.length, 'from', url);
+      }
+    }catch(err){
+      console.warn('[SKTM] gagal', url, err && err.message);
+    }
+  }
+  if(!anyOk && !merged.length) throw new Error('Semua sumber GeoJSON SKTM gagal');
+  return merged;
+}
+
+const SktmCanvasLayer = L.Layer.extend({
+  options: { pane: 'overlayPane' },
+  initialize: function(segments){ this._segs = segments || []; },
+  onAdd: function(map){
+    this._map = map;
+    const pane = map.getPane(this.options.pane) || map.getPanes().overlayPane;
+    this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated sktm-canvas');
+    this._canvas.style.position = 'absolute';
+    this._canvas.style.pointerEvents = 'none';
+    pane.appendChild(this._canvas);
+    map.on('moveend zoomend resize viewreset', this._reset, this);
+    this._reset();
+  },
+  onRemove: function(map){
+    map.off('moveend zoomend resize viewreset', this._reset, this);
+    if(this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
+    this._canvas = null;
+  },
+  setSegments: function(segs){ this._segs = segs || []; this._reset(); return this; },
+  _reset: function(){
+    if(!this._map || !this._canvas) return;
+    const map = this._map, size = map.getSize();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this._dpr = dpr;
+    this._canvas.width = Math.round(size.x * dpr);
+    this._canvas.height = Math.round(size.y * dpr);
+    this._canvas.style.width = size.x + 'px';
+    this._canvas.style.height = size.y + 'px';
+    L.DomUtil.setPosition(this._canvas, map.containerPointToLayerPoint([0,0]));
+    this._draw();
+  },
+  _draw: function(){
+    const ctx = this._canvas.getContext('2d');
+    const dpr = this._dpr || 1;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,this._canvas.width, this._canvas.height);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const segs = this._segs || [];
+    if(!segs.length) return;
+    const map = this._map;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(249,115,22,0.85)';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for(let i=0;i<segs.length;i++){
+      const ll = segs[i];
+      if(!ll || ll.length < 2) continue;
+      const p0 = map.latLngToContainerPoint(ll[0]);
+      ctx.moveTo(p0.x, p0.y);
+      for(let j=1;j<ll.length;j++){
+        const p = map.latLngToContainerPoint(ll[j]);
+        ctx.lineTo(p.x, p.y);
+      }
+    }
+    ctx.stroke();
+  }
+});
 
 /* =====================================================================
    INDEX MAP O(1) untuk resolveEndpoint
@@ -1314,16 +1447,27 @@ function visibleBaseKeys(){
 /* =====================================================================
    ✅ renderSKTM() — default OFF, canvas renderer saat ON
    ===================================================================== */
+function resolveSktmLatLngs(s){
+  if(s.coords && s.coords.length >= 2) return { ll: s.coords, p1: null, p2: null, unresolved: false };
+  const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
+  if(!p1 || !p2) return { ll: null, p1: p1, p2: p2, unresolved: true };
+  return { ll: [[p1.lat,p1.lng],[p2.lat,p2.lng]], p1: p1, p2: p2, unresolved: false };
+}
+
 function renderSKTM(){
   if(!sktmLayer) return;
   sktmLayer.clearLayers();
   if(sktmFocusLayer) sktmFocusLayer.clearLayers();
+  if(sktmCanvasLayer) sktmCanvasLayer.setSegments([]);
+
   const q = currentSearch.trim();
   let drawn = 0, unresolved = 0;
   const drawnPts = [];
+  const bulkSegs = [];
+  const interactive = [];
   const seenEp = new Set();
   let visKeys = null;
-  const epType = p => p.kind==='Gardu Hubung'?'GH':(p.kind==='Gardu Induk'?'GI':'GD');
+  const epType = function(p){ return p.kind==='Gardu Hubung'?'GH':(p.kind==='Gardu Induk'?'GI':'GD'); };
 
   let searchRegex = null;
   if(searchMode === 'sktm' && q){
@@ -1334,7 +1478,8 @@ function renderSKTM(){
   }
   const activeQuery = !!(searchMode === 'sktm' && q && searchRegex);
 
-  const addEp = p => {
+  const addEp = function(p){
+    if(!p) return;
     const key = epType(p)+'|'+p.lat.toFixed(6)+','+p.lng.toFixed(6);
     if(seenEp.has(key)) return; seenEp.add(key);
     if(!activeQuery){
@@ -1344,26 +1489,54 @@ function renderSKTM(){
     sktmFocusLayer.addLayer(makeEndpointMarker(p));
   };
 
-  sktmData.forEach(s => {
-    const p1 = resolveEndpoint(s.a), p2 = resolveEndpoint(s.b);
-    if(!p1 || !p2){ unresolved++; return; }
+  sktmData.forEach(function(s){
+    if(activeQuery){
+      const hay = (s.code||'') + ' ' + (s.a||'') + ' ' + (s.b||'');
+      if(searchRegex && !searchRegex.test(hay)) return;
+    } else if(!showSKTM){
+      return;
+    }
+
+    const resolved = resolveSktmLatLngs(s);
+    if(resolved.unresolved || !resolved.ll){ unresolved++; return; }
 
     if(activeQuery){
-      const hay = s.code + ' ' + s.a + ' ' + s.b;
-      if(!searchRegex.test(hay)) return;
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.95, dashArray:'8 6', className:'sktm-flow', interactive:true, renderer: L.canvas()});
-      line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
-      line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
+      interactive.push({ s: s, ll: resolved.ll, p1: resolved.p1, p2: resolved.p2 });
+    } else {
+      bulkSegs.push(resolved.ll);
+      if(interactive.length < SKTM_MAX_INTERACTIVE){
+        interactive.push({ s: s, ll: resolved.ll, p1: resolved.p1, p2: resolved.p2 });
+      }
+    }
+    drawn++;
+    resolved.ll.forEach(function(pt){ drawnPts.push(pt); });
+  });
+
+  // Bulk canvas: aman untuk ribuan kabel (satu draw call path)
+  if(!activeQuery && showSKTM && bulkSegs.length && sktmCanvasLayer){
+    sktmCanvasLayer.setSegments(bulkSegs);
+  }
+
+  const canvasRenderer = L.canvas({ padding: 0.5 });
+  interactive.forEach(function(item){
+    const line = L.polyline(item.ll, {
+      color: '#F97316',
+      weight: activeQuery ? 3 : 2,
+      opacity: activeQuery ? 0.95 : 0.01,
+      dashArray: activeQuery ? '8 6' : null,
+      className: activeQuery ? 'sktm-flow' : '',
+      interactive: true,
+      renderer: canvasRenderer
+    });
+    const p1 = item.p1 || { kind: '', lat: item.ll[0][0], lng: item.ll[0][1] };
+    const p2 = item.p2 || { kind: '', lat: item.ll[item.ll.length-1][0], lng: item.ll[item.ll.length-1][1] };
+    line.bindPopup(sktmPopup(item.s, p1, p2), { className: 'custom-popup', maxWidth: 340 });
+    if(activeQuery){
+      line.bindTooltip(esc(item.s.a||item.s.code)+'  ↔  '+esc(item.s.b||''), { sticky: true, direction: 'center' });
       sktmFocusLayer.addLayer(line);
-      addEp(p1); addEp(p2);
-      drawn++;
-      drawnPts.push([p1.lat, p1.lng],[p2.lat, p2.lng]);
-    } else if(showSKTM){
-      const line = L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]], {color:'#F97316', weight:2.5, opacity:.92, dashArray:'8 6', className:'sktm-flow', interactive:true, renderer: L.canvas()});
-      line.bindTooltip(esc(s.a)+'  ↔  '+esc(s.b),{sticky:true,direction:'center'});
-      line.bindPopup(sktmPopup(s,p1,p2),{className:'custom-popup',maxWidth:340});
+      addEp(item.p1); addEp(item.p2);
+    } else {
       sktmLayer.addLayer(line);
-      drawn++;
     }
   });
 
@@ -1375,9 +1548,10 @@ function renderSKTM(){
     const bounds = L.latLngBounds(drawnPts);
     const pad = drawn === 1 ? 120 : 80;
     clearTimeout(_flyT);
-    _flyT = setTimeout(()=>map.flyToBounds(bounds,{padding:[pad,pad],maxZoom:16,duration:0.8}), 120);
+    _flyT = setTimeout(function(){ map.flyToBounds(bounds,{padding:[pad,pad],maxZoom:16,duration:0.8}); }, 120);
   }
 }
+
 function sktmPopup(s,p1,p2){
   return '<div class="popup-content"><div class="popup-header"><div class="popup-icon sq" style="background:#F97316">'+ico('bolt',20)+'</div>'
     +'<div><div class="popup-title">Kabel SKTM</div><div class="popup-subtitle">'+esc(s.a)+' ↔ '+esc(s.b)+'</div></div></div>'
@@ -1394,7 +1568,6 @@ function sktmPopup(s,p1,p2){
 async function loadData(){
   setProgress('Menghubungi server data...');
   notesError=false; distError=false; ghError=false; giError=false; sktmError=false; bwError=false;
-  // Tahap 1: data inti (tanpa SKTM) agar first paint cepat
   const [n,gh,gi]=await Promise.allSettled([
     fetchJson(APPS_SCRIPT_URL+'notes'),
     fetchJson(APPS_SCRIPT_URL+'garduhubung'),
@@ -1438,8 +1611,6 @@ async function loadData(){
   populateNoteGarduDatalist();
 
   const safe=(fn,name)=>{ try{ fn(); }catch(e){ console.error('[render] '+name+' gagal:', e); } };
-
-  // First paint: GI + GH + notes + GD (canvas/WebGL, tanpa cluster)
   setProgress('Menampilkan peta...');
   safe(renderMarkers,'renderMarkers');
   safe(renderNoteList,'renderNoteList');
@@ -1458,23 +1629,22 @@ async function loadData(){
   if(notesData.length) msgs.push(notesData.length+' Catatan');
   if(msgs.length) showToast(msgs.join(' • ') + ' · SKTM & batas wilayah menyusul…', 3500);
 
-  // Tahap 2 (menyusul): SKTM + Batas Wilayah — tidak menghambat tampilan awal
   setTimeout(async ()=>{
     try{
-      setProgress('Memuat kabel SKTM...');
-      const sk = await Promise.allSettled([fetchJson(APPS_SCRIPT_URL+'sktm')]);
-      if(sk[0].status==='fulfilled'&&(Array.isArray(sk[0].value)||(sk[0].value&&Array.isArray(sk[0].value.data)))){
-        const dd=Array.isArray(sk[0].value)?sk[0].value:sk[0].value.data;
-        sktmData=dd.map(normSKTM).filter(Boolean); if(!sktmData.length) sktmError=true;
-      } else { sktmData=[]; sktmError=true; }
+      setProgress('Memuat kabel SKTM (GeoJSON)...');
+      sktmData = await fetchSKTMGeoJSON();
+      if(!sktmData.length) sktmError = true;
       buildEndpointIndex();
-      safe(renderSKTM,'renderSKTM');
+      document.getElementById('countSKTM').textContent = String(sktmData.length);
+      if(sktmData.length) showToast(sktmData.length+' kabel SKTM (GeoJSON) siap — aktifkan di panel bila perlu', 3500);
       safe(renderSktmFromNotes,'renderSktmFromNotes');
-      if(sktmData.length) showToast(sktmData.length+' kabel SKTM siap', 2500);
-    }catch(e){ sktmError=true; console.error('[SKTM deferred]', e); }
-    try{
-      await loadBatasWilayah();
-    }catch(e){ bwError=true; console.error('[BW deferred]', e); }
+      if(showSKTM) safe(renderSKTM,'renderSKTM');
+    }catch(e){
+      sktmError=true; sktmData=[];
+      console.error('[SKTM GeoJSON]', e);
+      showToast('SKTM GeoJSON gagal. Cek geojson/SKTM_001.geojson di repo', 4000);
+    }
+    try{ await loadBatasWilayah(); }catch(e){ bwError=true; console.error('[BW]', e); }
     updateNotice();
   }, 250);
 }
@@ -1489,258 +1659,6 @@ function getDefaultGarduData(){
     {kode:'GI-DKT',nama:'GI Dukuh Atas',lat:-6.2088,lng:106.8317,kapasitas:'60',status:'Aktif',area:'Dukuh Atas, Thamrin',penyulang:'8',alamat:''},
     {kode:'GI-AGP',nama:'GI AGP',lat:-6.1825,lng:106.8439,kapasitas:'60',status:'Aktif',area:'AGP, Matraman',penyulang:'10',alamat:''}];
 }
-
-
-/* =====================================================================
-   DistPointsLayer — satu bitmap pin digambar berkali-kali
-   WebGL (batched points) jika tersedia, fallback Canvas 2D
-   ===================================================================== */
-const DistPointsLayer = L.Layer.extend({
-  options: { pane: 'markerPane', opacity: 1, pinSize: 14, hitPad: 6 },
-  initialize: function(points, options){
-    L.setOptions(this, options);
-    this._points = points || [];
-    this._mode = 'none';
-  },
-  onAdd: function(map){
-    this._map = map;
-    const pane = map.getPane(this.options.pane) || map.getPanes().overlayPane;
-    this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated dist-points-canvas');
-    this._canvas.style.position = 'absolute';
-    this._canvas.style.left = '0';
-    this._canvas.style.top = '0';
-    this._canvas.style.pointerEvents = 'auto';
-    pane.appendChild(this._canvas);
-    this._makePinBitmap();
-    this._initRenderer();
-    map.on('moveend zoomend resize viewreset', this._reset, this);
-    map.on('click', this._onClick, this);
-    map.on('mousemove', this._onMove, this);
-    this._reset();
-  },
-  onRemove: function(map){
-    map.off('moveend zoomend resize viewreset', this._reset, this);
-    map.off('click', this._onClick, this);
-    map.off('mousemove', this._onMove, this);
-    if(this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
-    this._gl = null; this._ctx = null; this._canvas = null;
-  },
-  setPoints: function(points){
-    this._points = points || [];
-    this._upload();
-    this._redraw();
-    return this;
-  },
-  clearLayers: function(){ return this.setPoints([]); },
-  getPoints: function(){ return this._points; },
-  _makePinBitmap: function(){
-    const s = 32;
-    const c = document.createElement('canvas');
-    c.width = s; c.height = s;
-    const g = c.getContext('2d');
-    // pin template putih (diwarnai saat draw / di WebGL via vertex color pada titik)
-    g.clearRect(0,0,s,s);
-    g.beginPath();
-    g.arc(s/2, s/2, s*0.36, 0, Math.PI*2);
-    g.fillStyle = '#ffffff';
-    g.fill();
-    g.lineWidth = 3;
-    g.strokeStyle = '#ffffff';
-    g.stroke();
-    // inner disk will be tinted per-point in canvas path; store base
-    this._pinCanvas = c;
-  },
-  _initRenderer: function(){
-    // Coba WebGL
-    const gl = this._canvas.getContext('webgl', { alpha:true, antialias:true, premultipliedAlpha:true })
-            || this._canvas.getContext('experimental-webgl', { alpha:true, antialias:true });
-    if(gl){
-      try{
-        this._gl = gl;
-        this._mode = 'webgl';
-        this._initGL();
-        return;
-      }catch(e){ console.warn('[DistPoints] WebGL init gagal, fallback Canvas2D', e); }
-    }
-    this._gl = null;
-    this._ctx = this._canvas.getContext('2d');
-    this._mode = 'canvas2d';
-  },
-  _initGL: function(){
-    const gl = this._gl;
-    const vs = `
-      attribute vec2 a_pos;
-      attribute vec3 a_col;
-      uniform vec2 u_res;
-      varying vec3 v_col;
-      void main(){
-        vec2 zeroToOne = a_pos / u_res;
-        vec2 clip = zeroToOne * 2.0 - 1.0;
-        gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
-        gl_PointSize = 14.0;
-        v_col = a_col;
-      }`;
-    const fs = `
-      precision mediump float;
-      varying vec3 v_col;
-      void main(){
-        vec2 c = gl_PointCoord - vec2(0.5);
-        float d = length(c);
-        if(d > 0.5) discard;
-        float edge = smoothstep(0.5, 0.42, d);
-        float ring = smoothstep(0.5, 0.35, d);
-        vec3 col = mix(vec3(1.0), v_col, ring);
-        gl_FragColor = vec4(col, edge);
-      }`;
-    function compile(type, src){
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      return s;
-    }
-    const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
-    gl.linkProgram(prog);
-    if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-    this._prog = prog;
-    this._aPos = gl.getAttribLocation(prog, 'a_pos');
-    this._aCol = gl.getAttribLocation(prog, 'a_col');
-    this._uRes = gl.getUniformLocation(prog, 'u_res');
-    this._bufPos = gl.createBuffer();
-    this._bufCol = gl.createBuffer();
-  },
-  _hexToRgb: function(hex){
-    hex = String(hex||'#0284c7').replace('#','');
-    if(hex.length===3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
-    const n = parseInt(hex, 16);
-    return [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
-  },
-  _reset: function(){
-    if(!this._map || !this._canvas) return;
-    const map = this._map;
-    const size = map.getSize();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this._dpr = dpr;
-    this._canvas.width = Math.round(size.x * dpr);
-    this._canvas.height = Math.round(size.y * dpr);
-    this._canvas.style.width = size.x + 'px';
-    this._canvas.style.height = size.y + 'px';
-    const topLeft = map.containerPointToLayerPoint([0,0]);
-    L.DomUtil.setPosition(this._canvas, topLeft);
-    this._upload();
-    this._redraw();
-  },
-  _upload: function(){
-    if(!this._map) return;
-    const map = this._map;
-    const pts = this._points;
-    const n = pts.length;
-    const pos = new Float32Array(n * 2);
-    const col = new Float32Array(n * 3);
-    for(let i=0;i<n;i++){
-      const p = pts[i];
-      const pt = map.latLngToContainerPoint([p.lat, p.lng]);
-      pos[i*2] = pt.x; pos[i*2+1] = pt.y;
-      const rgb = this._hexToRgb(p.color || '#0284c7');
-      col[i*3] = rgb[0]; col[i*3+1] = rgb[1]; col[i*3+2] = rgb[2];
-    }
-    this._posArr = pos; this._colArr = col; this._n = n;
-    if(this._mode === 'webgl' && this._gl){
-      const gl = this._gl;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this._bufPos);
-      gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this._bufCol);
-      gl.bufferData(gl.ARRAY_BUFFER, col, gl.DYNAMIC_DRAW);
-    }
-  },
-  _redraw: function(){
-    if(!this._map || !this._canvas) return;
-    if(this._mode === 'webgl' && this._gl) this._drawGL();
-    else this._draw2D();
-  },
-  _drawGL: function(){
-    const gl = this._gl;
-    const dpr = this._dpr || 1;
-    const w = this._canvas.width, h = this._canvas.height;
-    gl.viewport(0, 0, w, h);
-    gl.clearColor(0,0,0,0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    if(!this._n) return;
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(this._prog);
-    // resolusi dalam CSS pixel (karena a_pos di CSS px)
-    gl.uniform2f(this._uRes, w/dpr, h/dpr);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this._bufPos);
-    gl.enableVertexAttribArray(this._aPos);
-    gl.vertexAttribPointer(this._aPos, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this._bufCol);
-    gl.enableVertexAttribArray(this._aCol);
-    gl.vertexAttribPointer(this._aCol, 3, gl.FLOAT, false, 0, 0);
-    // Batched draw — satu call untuk semua titik (mirip instancing untuk point sprites)
-    gl.drawArrays(gl.POINTS, 0, this._n);
-  },
-  _draw2D: function(){
-    const ctx = this._ctx || (this._ctx = this._canvas.getContext('2d'));
-    const dpr = this._dpr || 1;
-    const w = this._canvas.width, h = this._canvas.height;
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0,0,w,h);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    if(!this._n) return;
-    const size = this.options.pinSize;
-    const r = size/2;
-    // Satu style path: lingkaran terisi + border putih (bitmap-like stamp)
-    for(let i=0;i<this._n;i++){
-      const x = this._posArr[i*2], y = this._posArr[i*2+1];
-      const c = '#'+Math.round(this._colArr[i*3]*255).toString(16).padStart(2,'0')
-               +Math.round(this._colArr[i*3+1]*255).toString(16).padStart(2,'0')
-               +Math.round(this._colArr[i*3+2]*255).toString(16).padStart(2,'0');
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI*2);
-      ctx.fillStyle = c;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#fff';
-      ctx.stroke();
-    }
-  },
-  _hitIndex: function(containerPoint){
-    if(!this._posArr || !this._n) return -1;
-    const pad = this.options.hitPad + this.options.pinSize/2;
-    const pad2 = pad*pad;
-    let best = -1, bestD = pad2;
-    for(let i=0;i<this._n;i++){
-      const dx = this._posArr[i*2] - containerPoint.x;
-      const dy = this._posArr[i*2+1] - containerPoint.y;
-      const d = dx*dx + dy*dy;
-      if(d <= bestD){ bestD = d; best = i; }
-    }
-    return best;
-  },
-  _onClick: function(e){
-    if(!this._map || !this._points.length) return;
-    const idx = this._hitIndex(e.containerPoint);
-    if(idx < 0) return;
-    const p = this._points[idx];
-    if(!p || !p.data) return;
-    L.popup({ className:'custom-popup', maxWidth:320 })
-      .setLatLng([p.lat, p.lng])
-      .setContent(createDistPopup(p.data))
-      .openOn(this._map);
-  },
-  _onMove: function(e){
-    if(!this._canvas) return;
-    const idx = this._hitIndex(e.containerPoint);
-    this._canvas.style.cursor = idx >= 0 ? 'pointer' : '';
-  }
-});
-
-function createDistPointsLayer(){
-  return new DistPointsLayer([], {});
-}
-
 
 /* ================= ICONS & POPUPS ================= */
 function createGarduIcon(dup){ return L.divIcon({className:'',html:'<div class="gi-wrap'+(dup?' no-pulse-dup':'')+'"><div class="gi-pin">'+ico('bolt',13)+'</div></div>',iconSize:[25,25],iconAnchor:[12.5,12.5],popupAnchor:[0,-13]}); }
@@ -1881,29 +1799,22 @@ function renderMarkers(){
   }
 
   let distShown = 0; const distPts = [];
-  const distPoints = [];
   if(!sktmQueryActive){
     distData.forEach(d => {
       if(currentGarduFilter && giKey(d.gi)!==giKey(currentGarduFilter)) return;
       const hay = [d.name,d.gi,d.penyulang,d.trafo,d.alamat,d.kawasan,d.jenisPelayanan,d.jenisGardu].join(' ');
       const match = filterGardu(hay);
       if(!match) return;
-      distPts.push([d.lat, d.lng]);
+      const m = L.marker([d.lat,d.lng], {icon:createDistIcon(d.gi), zIndexOffset:50});
+      m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
+      m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
       if(activeGarduQuery){
-        // Fokus pencarian: marker DOM ringan agar popup/tooltip familiar
-        const m = L.circleMarker([d.lat,d.lng], {radius:6, color:'#fff', weight:2, fillColor:colorForGI(d.gi), fillOpacity:0.95, renderer:L.canvas()});
-        m.bindPopup(createDistPopup(d), {className:'custom-popup', maxWidth:320});
-        m.bindTooltip(esc(d.name), {direction:'top', offset:[0,-8]});
         addGarduToFocus(m);
       } else if(showDist){
-        distPoints.push({ lat:d.lat, lng:d.lng, color:colorForGI(d.gi), data:d });
-        distShown++;
+        distLayer.addLayer(m); distShown++;
       }
+      distPts.push([d.lat, d.lng]);
     });
-  }
-  if(distLayer && distLayer.setPoints){
-    distLayer.setPoints(activeGarduQuery ? [] : distPoints);
-    if(!window._distModeLogged && distLayer._mode){ window._distModeLogged=true; console.info("[Denah] Gardu Distribusi renderer:", distLayer._mode); }
   }
   document.getElementById('countDist').textContent = sktmQueryActive ? distData.length : (showDist ? distShown+'/'+distData.length : distData.length);
 
@@ -1982,7 +1893,7 @@ function updateNotice(unplaced){
   else if(giSource==='default') html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>Posisi GI memakai data bawaan.</div>';
   if(distError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu distribusi gagal dimuat dari GeoJSON. Pastikan file <b>geojson/Gardu_Distribusi.geojson</b> ada di repo.</div>';
   if(ghError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Gardu Hubung gagal dimuat.</div>';
-  if(sktmError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>Sheet SKTM gagal dimuat. Pastikan Apps Script punya <b>action=sktm</b> lalu deploy Versi Baru.</div>';
+  if(sktmError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>GeoJSON SKTM gagal dimuat. Pastikan <b>geojson/SKTM_001.geojson</b> ada di repo.</div>';
   else if(sktmUnresolved>0) html+='<div style="margin-top:8px">'+ico('info',14)+'</div><div>'+sktmUnresolved+' kabel SKTM tidak digambar karena ujungnya tidak dikenali di data gardu.</div>';
   if(bwError) html+='<div style="margin-top:8px">'+ico('warn',14)+'</div><div>File <b>geojson/Batas_Wilayah_Menteng.geojson</b> tidak ditemukan.</div>';
   el.innerHTML=html; el.classList.toggle('show',!!html);
@@ -2349,24 +2260,51 @@ window.addEventListener('DOMContentLoaded',()=>{
   map=L.map('map',{center:DEFAULT_CENTER,zoom:DEFAULT_ZOOM,maxZoom:20,zoomControl:false, preferCanvas: true});
   L.control.zoom({position:'topright'}).addTo(map);
 
-  // GD: Canvas2D / WebGL batched points (tanpa cluster, semua titik tampil)
-  distLayer = createDistPointsLayer();
-  // GI / GH / notes: LayerGroup biasa agar pulse CSS tetap jalan
-  ghLayer = L.layerGroup();
-  garduLayer = L.layerGroup();
-  notesLayer = L.layerGroup();
+  // ✅ BARU: semua layer gardu pakai MarkerClusterGroup dengan chunked loading
+  const clusterOpts = {
+    maxClusterRadius: 55,
+    disableClusteringAtZoom: 17,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    zoomToBoundsOnClick: true,
+    animate: false,
+    animateAddingMarkers: false,
+    removeOutsideVisibleBounds: true,
+    chunkedLoading: true,
+    chunkInterval: 200,
+    chunkDelay: 50,
+    iconCreateFunction: function(cluster){
+      const count = cluster.getChildCount();
+      let sizeClass = 'small';
+      if(count >= 100) sizeClass = 'large';
+      else if(count >= 10) sizeClass = 'medium';
+      return L.divIcon({
+        html: '<div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;background:' +
+              (sizeClass==='large'?'#e11d48':sizeClass==='medium'?'#f59e0b':'#14a2ba') +
+              ';border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)">' + count + '</div>',
+        className: 'marker-cluster-' + sizeClass,
+        iconSize: L.point(40, 40)
+      });
+    }
+  };
+
+  distLayer=L.markerClusterGroup(clusterOpts);
+  ghLayer=L.markerClusterGroup(clusterOpts);
+  garduLayer=L.markerClusterGroup(clusterOpts);
+  notesLayer=L.markerClusterGroup(clusterOpts);
 
   sktmLayer=L.layerGroup().addTo(map);
   sktmFocusLayer=L.layerGroup().addTo(map);
   garduFocusLayer=L.layerGroup().addTo(map);
   sktmFromNotesLayer=L.layerGroup().addTo(map);
+  sktmCanvasLayer = new SktmCanvasLayer([]);
+  sktmCanvasLayer.addTo(map);
   bwLayer=L.layerGroup();
 
   distLayer.addTo(map);
   ghLayer.addTo(map);
   garduLayer.addTo(map);
   notesLayer.addTo(map);
-  console.info('[Denah] Dist layer mode akan terisi saat data GD dimuat (WebGL atau Canvas2D)');
 
   const saved=localStorage.getItem('denah_style');
   setMapStyle(STYLES[saved]?saved:'google');
